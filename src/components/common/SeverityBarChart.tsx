@@ -1,0 +1,133 @@
+"use client";
+
+import  { useMemo } from "react";
+import { Bar } from "react-chartjs-2";
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  Tooltip,
+  Legend,
+  type ChartOptions,
+  type ChartData,
+} from "chart.js";
+
+ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
+
+export interface SeverityData {
+  malware: { high: number; critical: number };
+  ransomware: { high: number; critical: number };
+}
+
+interface SeverityBarChartProps {
+  data: SeverityData;      // pass dummy data from Dashboard
+  className?: string;
+  title?: string;          // optional override
+}
+
+export default function SeverityBarChart({
+  data,
+  className = "",
+  title = "Severity by Threat Type",
+}: SeverityBarChartProps) {
+  const labels = useMemo(() => ["Malware", "Ransomware"], []);
+
+  const chartData = useMemo<ChartData<"bar">>(() => {
+    const { malware, ransomware } = data;
+
+    return {
+      labels,
+      datasets: [
+      {
+        label: "High",
+        data: [malware.high, ransomware.high],
+        backgroundColor: "rgba(165, 243, 252, 0.6)",  // Soft Cyan
+        borderColor: "rgba(165, 243, 252, 1)",
+        borderWidth: 1,
+        barThickness: "flex",
+        maxBarThickness: 36,
+      },
+      {
+        label: "Critical",
+        data: [malware.critical, ransomware.critical],
+        backgroundColor: "rgba(216, 180, 254, 0.6)",  // Muted Purple
+        borderColor: "rgba(216, 180, 254, 1)",
+        borderWidth: 1,
+        barThickness: "flex",
+        maxBarThickness: 36,
+      },
+    ],
+  };
+}, [data, labels]);
+
+
+  const options = useMemo<ChartOptions<"bar">>(
+    () => ({
+      responsive: true,
+      maintainAspectRatio: false,
+      layout: { padding: 4 },
+      plugins: {
+        legend: {
+          position: "bottom",
+          labels: {
+            color: "#cbd5e1",
+            usePointStyle: true,
+            boxWidth: 10,
+            font: { size: 11,family:"roboto" },
+          },
+        },
+        tooltip: {
+          bodyFont: {
+            family: "roboto",
+            size: 12,
+          },
+          titleFont: {
+            family: "manrope",
+            size: 13,
+            weight: "bold",
+          },
+          callbacks: {
+            title: (items) => items?.[0]?.label ?? "",
+            label: (ctx) => {
+              const dsLabel = ctx.dataset?.label ?? "";
+              const val = ctx.parsed?.y ?? 0;
+              return `${dsLabel}: ${val}`;
+            },
+          },
+        },
+      },
+      scales: {
+        x: {
+          ticks: { color: "#cbd5e1" },
+          grid: { color: "rgba(148,163,184,0.15)" },
+        },
+        y: {
+          beginAtZero: true,
+          ticks: { color: "#cbd5e1", precision: 0 },
+          grid: { color: "rgba(148,163,184,0.15)" },
+          title: { display: true, text: "Count", color: "#cbd5e1" },
+        },
+      },
+    }),
+    []
+  );
+
+  return (
+    <div
+      className={[
+        "flex h-full min-h-0 flex-col rounded-2xl bg-[#151515CC] p-2 [container-type:inline-size]",
+        className,
+      ].join(" ")}
+    >
+      <h3 className="text-left font-medium text-slate-300 font-manrope leading-snug
+                     text-[clamp(0.8rem,1vw,1rem)]">
+        {title}
+      </h3>
+
+      <div className="mt-2 relative flex-1 min-h-[220px] sm:min-h-[260px]">
+        <Bar data={chartData} options={options} />
+      </div>
+    </div>
+  );
+}
