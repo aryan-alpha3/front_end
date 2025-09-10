@@ -136,17 +136,49 @@ function EscalateBrainNode({ data }: any) {
   );
 }
 
+// function LabelNode({ data }: any) {
+//   return (
+//     <div
+//       className={[
+//         "select-none border rounded-md px-3 py-1 text-sm",
+//         "bg-black/40 text-white border-white/10 shadow-md",
+//         data?.className || "",    // 👈 override or extend classes
+//       ].join(" ")}
+//       style={data?.style}          // 👈 inline CSS support
+//     >
+//       {data?.text}
+//       <Handle
+//         type="target"
+//         position={Position.Left}
+//         id="in"
+//         style={{ opacity: 0, width: 0, height: 0 }}
+//       />
+//     </div>
+//   );
+// }
+
 function LabelNode({ data }: any) {
   return (
     <div
       className={[
-        "select-none border rounded-md px-3 py-1 text-sm",
-        "bg-black/40 text-white border-white/10 shadow-md",
-        data?.className || "",    // 👈 override or extend classes
+        "select-none flex items-center justify-center",
+        "w-20 h-20", // square base for diamond
+        data?.className || "",
       ].join(" ")}
-      style={data?.style}          // 👈 inline CSS support
+      style={{
+        transform: "rotate(45deg)",
+        ...data?.style, // allow inline overrides
+      }}
     >
-      {data?.text}
+      {/* Rotate text back so it’s straight */}
+      <div
+        className="text-sm font-medium"
+        style={{ transform: "rotate(-45deg)" }}
+      >
+        {data?.text}
+      </div>
+
+      {/* Keep invisible handle for connections */}
       <Handle
         type="target"
         position={Position.Left}
@@ -156,6 +188,7 @@ function LabelNode({ data }: any) {
     </div>
   );
 }
+
 
 
 // ------------------ Edge Renderers ------------------
@@ -371,7 +404,7 @@ export default function ThreatVisualizationbeta({
 
   // Core nodes explicit positions
   const miniPos = { x: 1, y: 240 };         // Id-12
-  const incidentsPos = { x: -120, y: 340 };    // label before Id-12
+  const incidentsPos = { x: -100, y: 300 };    // label before Id-12
   const shieldPos = { x: 400, y: 188 };       // Id-13
   const autoPos = { x: 950, y: 450 };        // Id-14 (yellow)
   const escalPos = { x: 970, y: 50 };        // Id-15 (red)
@@ -380,8 +413,8 @@ export default function ThreatVisualizationbeta({
 
   // NEW: label positions (tweak to taste)
 const leadsLabelPos = { x: 250, y: 350 };
-const autoLabelPos  = { x: 270, y: 540 };
-const caseLabelPos  = { x: 840, y: 330 };
+// const autoLabelPos  = { x: 270, y: 540 };
+const caseLabelPos  = { x: 840, y: 300 };
 
   // ---------------- Nodes ----------------
   const [nodes, setNodes] = useState<Node[]>([
@@ -402,7 +435,7 @@ const caseLabelPos  = { x: 840, y: 330 };
     { id: "mini", type: "miniBrainNode", position: miniPos, data: { value: leads } },
 
     // Incidents label just before mini brain
-    { id: "incidentsLabel", type: "labelNode", position: incidentsPos, data: { text: `Incidents (${incidents})` } },
+    { id: "incidentsLabel", type: "labelNode", position: incidentsPos, data: { text: `Incidents (${incidents})`, className: "bg-red-600/20 text-red-200" } },
 
     // Id-13: FuturisticShield
     { id: "shield", type: "shieldNode", position: shieldPos, data: {} },
@@ -420,7 +453,7 @@ const caseLabelPos  = { x: 840, y: 330 };
     // NEW: free labels
   { id: "leadsLabel", type: "labelNode", position: leadsLabelPos, data: { text: `Leads (${leads ?? 0})`,className: "bg-blue-600/20 text-blue-300 border-blue-400/40 shadow-lg rounded-full uppercase",
     style: { fontSize: "14px", letterSpacing: "0.05em" } } },
-  { id: "autoFreeLabel", type: "labelNode", position: autoLabelPos, data: { text: autoResolved ? `Autoresolved (${autoResolved})` : "Autoresolved",className: "bg-blue-500/10 text-blue-200 border-blue-300/40 italic tracking-wide", } },
+  // { id: "autoFreeLabel", type: "labelNode", position: autoLabelPos, data: { text: autoResolved ? `Autoresolved (${autoResolved})` : "Autoresolved",className: "bg-blue-500/10 text-blue-200 border-blue-300/40 italic tracking-wide", } },
   { id: "caseFreeLabel", type: "labelNode", position: caseLabelPos, data: { text: "Case",className: "bg-yellow-500/20 text-yellow-300 border-yellow-400/40 font-bold", } },
   ]);
 
@@ -506,20 +539,20 @@ const caseLabelPos  = { x: 840, y: 330 };
     };
 
     // Mini -> Auto (curved)
-    const miniToAuto: Edge = {
-      id: "e-mini-auto",
-      source: "mini",
-      sourceHandle: "out-bottom",
-      target: "auto",
-      targetHandle: "in",
-      type:"miniAutoBeam",
-      // label: autoResolved ? `autoresolved (${autoResolved})` : "autoresolved",
-      data: { pulses: edgePulses["e-mini-auto"] ?? [], color: edgeColors["e-mini-auto"] || BLUE, dashed: true, offset: 120, },
-      style: {
-        strokeWidth: 2,
-        stroke: edgeColors["e-mini-auto"] || YELLOW,
-      },
-    };
+    // const miniToAuto: Edge = {
+    //   id: "e-mini-auto",
+    //   source: "mini",
+    //   sourceHandle: "out-bottom",
+    //   target: "auto",
+    //   targetHandle: "in",
+    //   type:"miniAutoBeam",
+    //   // label: autoResolved ? `autoresolved (${autoResolved})` : "autoresolved",
+    //   data: { pulses: edgePulses["e-mini-auto"] ?? [], color: edgeColors["e-mini-auto"] || BLUE, dashed: true, offset: 120, },
+    //   style: {
+    //     strokeWidth: 2,
+    //     stroke: edgeColors["e-mini-auto"] || YELLOW,
+    //   },
+    // };
 
     // Shield -> Escalate (curvy, label Case)
     const shieldToEscalate: Edge = {
@@ -569,7 +602,7 @@ const caseLabelPos  = { x: 840, y: 330 };
     return [
       ...vendorToMini,
       miniToShield,
-      miniToAuto,
+      // miniToAuto,
       shieldToEscalate,
       shieldToAuto,
       escToResolved,

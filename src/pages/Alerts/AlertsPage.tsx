@@ -1,526 +1,620 @@
-import { useEffect, useMemo, useState, useCallback, useRef } from "react";
-import { Search, Eye, Trash2, Loader2 } from "lucide-react";
-import { CustomButton } from "@/components/common/CustomButton";
-import AlertDetailModal from "@/components/common/AlertDetailModal";
-import type { AlertRow } from "@/mock/alerts";
+import React, { useMemo, useState, useEffect } from "react";
+import { DataGrid } from "react-data-grid";
+import type { Column } from "react-data-grid";
+import { MoreVertical, ChevronsLeftRight } from "lucide-react";
+import "react-data-grid/lib/styles.css";
+import { createPortal } from "react-dom";
 
-const ENDPOINT = "http://localhost:3001/api/edr/alertslist?limit=10";
 
-type ApiResponse<T> = {
-  ok: boolean;
-  data: T;
-};
+// ---- Types ----
+type Severity = "low" | "medium" | "high";
+type IncidentType = "escalated" | "non escalated";
+type ThreatType = "phishing" | "malware";
+type IncidentSource = "EDR" | "EMAIL" | "Identity";
+type AssetType = "user" | "machine";
+type FinalVerdict = "tp" | "fp" | "escalate";
+type IncidentStatus = "resolved" | "in progress";
+type TimePreset = "24h" | "48h" | "7d" | "30d" | "2mo" | "3mo" | "1y";
 
-function computeDisplayStatus(r: any) {
-  // Completed once the summary gets generated, else Pending
-  return r?.summary ? "Completed" : "Pending";
+export interface AlertRow {
+  id: string;
+  dateTime: string;
+  severity: Severity;
+  incidentType: IncidentType;
+  threatType: ThreatType;
+  incidentSource: IncidentSource;
+  assetType: AssetType;
+  description: string;
+  aiConfidence: number;
+  finalVerdict: FinalVerdict;
+  incidentStatus: IncidentStatus;
+  assignedTo: string;
 }
 
-const getKey = (r: any) => r?.alpha_id || r?.alert_id;
+// ---- Dummy data ----
+const seed: AlertRow[] = [
+  { id: "A-1001", dateTime: "2025-09-09 10:04:31", severity: "high",   incidentType: "escalated",     threatType: "malware",  incidentSource: "EDR",     assetType: "machine", description: "Suspicious executable spawned from temp directory.", aiConfidence: 92, finalVerdict: "tp",        incidentStatus: "in progress", assignedTo: "AI-SecOps-01" },
+  { id: "A-1002", dateTime: "2025-09-09 09:55:10", severity: "medium", incidentType: "non escalated", threatType: "phishing", incidentSource: "EMAIL",   assetType: "user",    description: "URL click leading to blocked domain.",                aiConfidence: 67, finalVerdict: "escalate", incidentStatus: "in progress", assignedTo: "Priya Sharma" },
+  { id: "A-1003", dateTime: "2025-09-09 09:22:44", severity: "low",    incidentType: "non escalated", threatType: "malware",  incidentSource: "Identity", assetType: "user",    description: "Unusual login time noted; MFA success.",               aiConfidence: 41, finalVerdict: "fp",        incidentStatus: "resolved",     assignedTo: "AI-SecOps-01" },
+  { id: "A-1004", dateTime: "2025-09-09 08:58:03", severity: "high",   incidentType: "escalated",     threatType: "phishing", incidentSource: "EMAIL",   assetType: "user",    description: "Credential harvest landing page detected.",            aiConfidence: 88, finalVerdict: "tp",        incidentStatus: "in progress", assignedTo: "Arjun Mehta" },
+  { id: "A-1005", dateTime: "2025-09-09 08:35:20", severity: "medium", incidentType: "non escalated", threatType: "malware",  incidentSource: "EDR",     assetType: "machine", description: "Unsigned binary executed from downloads.",               aiConfidence: 58, finalVerdict: "escalate", incidentStatus: "in progress", assignedTo: "AI-SecOps-01" }
+];
 
-const dedupeByAlpha = (rows: any[]): any[] => {
-  const map = new Map<string, any>();
-  for (const r of rows) {
-    const key = getKey(r);
-    if (!key) continue;
-    const existing = map.get(key);
-    if (!existing) {
-      map.set(key, r);
-    } else {
-      // Prefer the one with summary; tie-break by ingested_at timestamp
-      const sNew = r?.summary ? 1 : 0;
-      const sOld = existing?.summary ? 1 : 0;
-      if (sNew > sOld) {
-        map.set(key, r);
-      } else if (sNew === sOld) {
-        const rt = Date.parse(r?.ingested_at || 0);
-        const ct = Date.parse(existing?.ingested_at || 0);
-        if (rt > ct) map.set(key, r);
-      }
-    }
-  }
-  return Array.from(map.values());
+// ---- Theme (RDG CSS variables) ----
+const gridThemeVars: React.CSSProperties & Record<string, string> = {
+  ["--rdg-background-color"]: "#151515CC",
+  ["--rdg-header-background-color"]: "#1b1b1bcc",
+  ["--rdg-row-hover-background-color"]: "rgba(255,255,255,0.06)",
+  ["--rdg-row-selected-background-color"]: "rgba(59,130,246,0.10)",
+  ["--rdg-color"]: "#E5E7EB",
+  ["--rdg-border-color"]: "#2a2a2a",
+  ["--rdg-selection-color"]: "#3b82f6",
+  ["--rdg-checkbox-color"]: "#cbd5e1",
+  ["--rdg-header-draggable-color"]: "#9CA3AF"
 };
 
-export default function AlertsPage() {
-  const [q, setQ] = useState("");
-  const [alerts, setAlerts] = useState<AlertRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [reloadToken, setReloadToken] = useState(0);
-  const [selectedAlert, setSelectedAlert] = useState<AlertRow | null>(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
+// ---- Little UI helpers ----
+function Pill({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] bg-neutral-700/60 text-gray-200 border border-neutral-600">
+      {children}
+    </span>
+  );
+}
 
-  // background auto-refresh
-  const [isAutoRefreshOn, setIsAutoRefreshOn] = useState(true);
-  const [autoRefreshMs, setAutoRefreshMs] = useState(5000);
-  const [lastUpdated, setLastUpdated] = useState<string>("");
+const TIME_LABELS: Record<TimePreset, string> = {
+  "24h": "Last 24 hours",
+  "48h": "Last 48 hours",
+  "7d": "Last 7 days",
+  "30d": "Last 30 days",
+  "2mo": "Last 2 months",
+  "3mo": "Last 3 months",
+  "1y": "Last year"
+};
 
-  const [ingestStatusMessage, setIngestStatusMessage] = useState("");
-  const [isIngesting, setIsIngesting] = useState(false);
+function presetToMs(preset: TimePreset): number {
+  const H = 3600_000, D = 24 * H;
+  switch (preset) {
+    case "24h": return 24 * H;
+    case "48h": return 48 * H;
+    case "7d":  return 7 * D;
+    case "30d": return 30 * D;
+    case "2mo": return 60 * D;
+    case "3mo": return 90 * D;
+    case "1y":  return 365 * D;
+  }
+}
+function parseLocalDateTime(s: string): Date {
+  return new Date(s.replace(" ", "T"));
+}
 
-  // keep a ref to abort overlapping fetches
-  const currentControllerRef = useRef<AbortController | null>(null);
+// ---- Sort state (custom via menu) ----
+type SortDir = "ASC" | "DESC" | null;
+interface SortState { key: keyof AlertRow | null; dir: SortDir; }
 
-  const fetchAlerts = useCallback(
-    async (opts?: { signal?: AbortSignal; background?: boolean }) => {
-      const background = !!opts?.background;
-      const signal = opts?.signal;
+function ColumnMenuPortal({
+  anchorRect,
+  onClose,
+  children
+}: {
+  anchorRect: DOMRect;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  // Compute a safe on-screen position
+  const width = 192; // ≈ w-48
+  const pad = 8;
+  let left = anchorRect.left;
+  if (left + width + pad > window.innerWidth) {
+    left = Math.max(pad, window.innerWidth - width - pad);
+  }
+  const top = Math.min(anchorRect.bottom + 4, window.innerHeight - pad);
 
-      try {
-        if (!background) setLoading(true);
-        setError(null);
+  // Close on Esc
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
-        const url = `${ENDPOINT}?_ts=${Date.now()}`;
-        const response = await fetch(url, {
-          signal,
-          // Bypass any HTTP caches and intermediate proxies
-          cache: "no-store",
-          headers: { Accept: "application/json", "Pragma": "no-cache", "Cache-Control": "no-store" },
-        });
-        if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+  // Render at the top layer
+  return createPortal(
+    <div
+      style={{ position: "fixed", top, left, zIndex: 10000 }}
+      className="bg-neutral-800 border border-neutral-700 rounded-lg shadow-xl py-1 w-48"
+      onPointerDown={(e) => e.stopPropagation()} // prevent outside handler
+      onClick={(e) => e.stopPropagation()}
+    >
+      {children}
+    </div>,
+    document.body
+  );
+}
 
-        const result: ApiResponse<any> = await response.json();
 
-        // API may return a single object or an array at data
-        let rows: any[] = [];
-        if (result?.ok) {
-          if (Array.isArray(result.data)) {
-            rows = result.data;
-          } else if (result?.data && typeof result.data === "object") {
-            rows = [result.data];
-          }
-        }
+export default function AlertsScreen() {
+  const [showFilters, setShowFilters] = useState<boolean>(false);
+  const [showColumns, setShowColumns] = useState<boolean>(false);
 
-        const deduped = dedupeByAlpha(rows);
-        setAlerts(deduped as AlertRow[]);
-        setLastUpdated(new Date().toLocaleString());
-      } catch (err: any) {
-        if (err.name !== "AbortError") {
-          setError(`Failed to fetch alerts: ${err.message}`);
-          setAlerts([]);
-        }
-      } finally {
-        if (!background) setLoading(false);
-      }
-    },
-    []
+  const ALL_KEYS = [
+    "dateTime", "severity", "incidentType", "threatType", "incidentSource",
+    "assetType", "description", "aiConfidence", "finalVerdict", "incidentStatus", "assignedTo"
+  ] as const;
+  type Key = typeof ALL_KEYS[number];
+
+  const [visible, setVisible] = useState<Record<Key, boolean>>({
+    dateTime: true, severity: true, incidentType: true, threatType: true, incidentSource: true,
+    assetType: true, description: true, aiConfidence: true, finalVerdict: true, incidentStatus: true, assignedTo: true
+  });
+
+  // Filters
+  const [fSeverity, setFSeverity] = useState<Set<Severity>>(new Set());
+  const [fType, setFType] = useState<Set<IncidentType>>(new Set());
+  const [fThreat, setFThreat] = useState<Set<ThreatType>>(new Set());
+  const [fSource, setFSource] = useState<Set<IncidentSource>>(new Set());
+  const [fStatus, setFStatus] = useState<Set<IncidentStatus>>(new Set());
+  const [fVerdict, setFVerdict] = useState<Set<FinalVerdict>>(new Set());
+  const [fAssigned, setFAssigned] = useState<Set<string>>(new Set());
+  const [timePreset, setTimePreset] = useState<TimePreset>("24h");
+
+  // Sorting (custom)
+  const [sort, setSort] = useState<SortState>({ key: null, dir: null });
+
+  // Pinning
+  const [pinnedLeft, setPinnedLeft] = useState<Set<Key>>(new Set()); // multiple left ok
+  const [pinnedRight, setPinnedRight] = useState<Key | null>(null);   // one right for stability
+
+  // Column menu state
+type OpenMenu = { key: Key; rect: DOMRect } | null;
+const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
+
+// Close on outside click / scroll / resize
+useEffect(() => {
+  const close = () => setOpenMenu(null);
+  document.addEventListener("pointerdown", close);
+  window.addEventListener("scroll", close, true);  // any scroll
+  window.addEventListener("resize", close);
+  return () => {
+    document.removeEventListener("pointerdown", close);
+    window.removeEventListener("scroll", close, true);
+    window.removeEventListener("resize", close);
+  };
+}, []);
+
+
+  const rows = seed;
+
+  // Unique assignees
+  const assignedNames = useMemo(
+    () => Array.from(new Set(rows.map(r => r.assignedTo))).sort((a, b) => a.localeCompare(b)),
+    [rows]
   );
 
-  // initial load & manual refresh
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchAlerts({ signal: controller.signal, background: false });
-    return () => controller.abort();
-  }, [fetchAlerts, reloadToken]);
+  // Base columns
+  const BASE_COLUMNS = useMemo<Column<AlertRow>[]>(() => [
+    { key: "dateTime",       name: "Date & Time",         resizable: true, minWidth: 170 },
+    { key: "severity",       name: "Severity",            resizable: true, minWidth: 110 },
+    { key: "incidentType",   name: "Incident Type",       resizable: true, minWidth: 150 },
+    { key: "threatType",     name: "Threat Type",         resizable: true, minWidth: 130 },
+    { key: "incidentSource", name: "Incident Source",     resizable: true, minWidth: 150 },
+    { key: "assetType",      name: "Asset Type",          resizable: true, minWidth: 120 },
+    { key: "description",    name: "Description (As is)", resizable: true, minWidth: 320, flex: 1 },
+    {
+      key: "aiConfidence",
+      name: "AI Confidence (%)",
+      resizable: true,
+      minWidth: 160,
+      renderCell: ({ row }) => (
+        <div className="w-full">
+          <div className="h-2 w-full bg-neutral-600/50 rounded">
+            <div className="h-2 bg-emerald-400 rounded" style={{ width: `${Math.max(0, Math.min(100, row.aiConfidence))}%` }} />
+          </div>
+          <div className="mt-1 text-[12px] text-gray-300">{row.aiConfidence}%</div>
+        </div>
+      )
+    },
+    { key: "finalVerdict",   name: "Final Verdict",       resizable: true, minWidth: 130 },
+    { key: "incidentStatus", name: "Incident Status",     resizable: true, minWidth: 150 },
+    { key: "assignedTo",     name: "Assigned To",         resizable: true, minWidth: 160 }
+  ], []);
 
-  // AUTO-POLLING
-  useEffect(() => {
-    if (!isAutoRefreshOn) return;
+  // Build columns with header menu + pinning + resizable hint icon
+  const columns = useMemo<Column<AlertRow>[]>(() => {
+    const visibleCols = BASE_COLUMNS.filter(c => visible[c.key as Key]);
 
-    let timer: number | undefined;
-    let stopped = false;
+    return visibleCols.map((c) => {
+      const k = c.key as Key;
+      const isLeft = pinnedLeft.has(k);
+      const isRight = pinnedRight === k;
+      const isSorted = sort.key === k;
 
-    const tick = async () => {
-      if (currentControllerRef.current) {
-        currentControllerRef.current.abort();
-      }
-      const controller = new AbortController();
-      currentControllerRef.current = controller;
+const headerRenderer = (_props: any) => (
+  <div className="relative flex items-center justify-between gap-2" onClick={(e) => e.stopPropagation()}>
+    {/* LEFT: 3-dots + title (+ sort arrow) */}
+    <div className="flex items-center gap-1 min-w-0">
+      <button
+        className="px-1 py-0.5 rounded-md hover:bg-neutral-700/60"
+        onClick={(e) => {
+          e.stopPropagation();
+          const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+          setOpenMenu(prev =>
+            prev && prev.key === k ? null : { key: k, rect }
+          );
+        }}
+        aria-label={`Column menu ${c.name}`}
+        title="Column options"
+      >
+        <MoreVertical className="w-4 h-4 text-gray-300" />
+      </button>
 
-      await fetchAlerts({ signal: controller.signal, background: true });
+      <span className="truncate">
+        {String(c.name)}
+        {isSorted && (
+          <span className="ml-1 text-[11px] text-gray-400">{sort.dir === "ASC" ? "↑" : "↓"}</span>
+        )}
+      </span>
+    </div>
 
-      if (!stopped) {
-        timer = window.setTimeout(tick, autoRefreshMs);
-      }
+    {/* RIGHT: resizable hint */}
+    <ChevronsLeftRight className="w-3.5 h-3.5 text-gray-400/70 pointer-events-none" />
+
+    {/* TOP-LAYER DROPDOWN via PORTAL */}
+    {openMenu?.key === k && (
+      <ColumnMenuPortal anchorRect={openMenu.rect} onClose={() => setOpenMenu(null)}>
+        <button
+          className="w-full text-left px-3 py-1.5 text-[13px] hover:bg-neutral-700/60 text-gray-200"
+          onClick={() => { setSort({ key: k, dir: "ASC" }); setOpenMenu(null); }}
+        >
+          Order by ascending
+        </button>
+        <button
+          className="w-full text-left px-3 py-1.5 text-[13px] hover:bg-neutral-700/60 text-gray-200"
+          onClick={() => { setSort({ key: k, dir: "DESC" }); setOpenMenu(null); }}
+        >
+          Order by descending
+        </button>
+        <div className="h-px my-1 bg-neutral-700/70" />
+        {!isLeft && (
+          <button
+            className="w-full text-left px-3 py-1.5 text-[13px] hover:bg-neutral-700/60 text-gray-200"
+            onClick={() => {
+              setPinnedRight(prev => (prev === k ? null : prev));
+              setPinnedLeft(prev => new Set(prev).add(k));
+              setOpenMenu(null);
+            }}
+          >
+            Pin to left
+          </button>
+        )}
+        {!isRight && (
+          <button
+            className="w-full text-left px-3 py-1.5 text-[13px] hover:bg-neutral-700/60 text-gray-200"
+            onClick={() => {
+              setPinnedLeft(prev => { const next = new Set(prev); next.delete(k); return next; });
+              setPinnedRight(k);
+              setOpenMenu(null);
+            }}
+          >
+            Pin to right
+          </button>
+        )}
+        {(isLeft || isRight) && (
+          <button
+            className="w-full text-left px-3 py-1.5 text-[13px] hover:bg-neutral-700/60 text-gray-200"
+            onClick={() => {
+              setPinnedLeft(prev => { const next = new Set(prev); next.delete(k); return next; });
+              setPinnedRight(prev => (prev === k ? null : prev));
+              setOpenMenu(null);
+            }}
+          >
+            Unpin
+          </button>
+        )}
+      </ColumnMenuPortal>
+    )}
+  </div>
+);
+
+
+
+      return {
+        ...c,
+        frozen: isLeft,                                   // native left pin
+        renderHeaderCell:headerRenderer,
+        cellClass: isRight ? "pin-right" : c.cellClass,   // right pin for cells
+        headerCellClass: isRight ? "pin-right" : c.headerCellClass // right pin for header
+      } as Column<AlertRow>;
+    });
+  }, [BASE_COLUMNS, visible, pinnedLeft, pinnedRight, openMenu, sort]);
+
+  // Reorder columns: left pins first, then middle, right pin last
+  const orderedColumns = useMemo(() => {
+    const left = columns.filter(c => pinnedLeft.has(c.key as Key));
+    const right = columns.filter(c => pinnedRight && c.key === pinnedRight);
+    const middle = columns.filter(c => !pinnedLeft.has(c.key as Key) && c.key !== pinnedRight);
+    return [...left, ...middle, ...right];
+  }, [columns, pinnedLeft, pinnedRight]);
+
+  // Apply filters
+  const filteredRows = useMemo(() => {
+    const has = <T,>(set: Set<T>, v: T) => set.size === 0 || set.has(v);
+    const now = Date.now();
+    const cutoff = now - presetToMs(timePreset);
+
+    return rows.filter(r => {
+      const t = parseLocalDateTime(r.dateTime).getTime();
+      return (
+        t >= cutoff &&
+        has(fSeverity, r.severity) &&
+        has(fType, r.incidentType) &&
+        has(fThreat, r.threatType) &&
+        has(fSource, r.incidentSource) &&
+        has(fStatus, r.incidentStatus) &&
+        has(fVerdict, r.finalVerdict) &&
+        (fAssigned.size === 0 || fAssigned.has(r.assignedTo))
+      );
+    });
+  }, [rows, fSeverity, fType, fThreat, fSource, fStatus, fVerdict, fAssigned, timePreset]);
+
+  // Apply custom sort
+  const sortedRows = useMemo(() => {
+    if (!sort.key || !sort.dir) return filteredRows;
+
+    const enumOrder = {
+      severity: ["low", "medium", "high"] as const,
+      incidentType: ["non escalated", "escalated"] as const,
+      finalVerdict: ["fp", "tp", "escalate"] as const,
+      incidentStatus: ["in progress", "resolved"] as const
     };
+    const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
-    const visibilityHandler = () => {
-      if (document.visibilityState === "visible") {
-        tick();
-      } else {
-        stopped = true;
-        if (currentControllerRef.current) currentControllerRef.current.abort();
-        if (timer) window.clearTimeout(timer);
+    function cmp(a: AlertRow, b: AlertRow) {
+      const key = sort.key as Key;
+      switch (key) {
+        case "dateTime": {
+          const da = parseLocalDateTime(a.dateTime).getTime();
+          const db = parseLocalDateTime(b.dateTime).getTime();
+          return da - db;
+        }
+        case "aiConfidence":
+          return a.aiConfidence - b.aiConfidence;
+        case "severity":
+        case "incidentType":
+        case "finalVerdict":
+        case "incidentStatus": {
+          const order = enumOrder[key] as readonly string[];
+          const ia = order.indexOf(String(a[key]));
+          const ib = order.indexOf(String(b[key]));
+          return ia - ib;
+        }
+        default: {
+          const va = String(a[key] ?? "");
+          const vb = String(b[key] ?? "");
+          return collator.compare(va, vb);
+        }
       }
-    };
-
-    if (document.visibilityState === "visible") tick();
-    document.addEventListener("visibilitychange", visibilityHandler);
-
-    return () => {
-      stopped = true;
-      document.removeEventListener("visibilitychange", visibilityHandler);
-      if (currentControllerRef.current) currentControllerRef.current.abort();
-      if (timer) window.clearTimeout(timer);
-    };
-  }, [isAutoRefreshOn, autoRefreshMs, fetchAlerts]);
-
-  const filtered: AlertRow[] = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    if (!needle) return alerts;
-    return alerts.filter((a: any) =>
-      [
-        a.alert_id,
-        a.alpha_id,
-        computeDisplayStatus(a),
-        a.file_name,
-        a.ingested_at,
-        a.severity && String(a.severity).trim() ? a.severity : "N/A",
-      ]
-        .filter(Boolean)
-        .some((v) => String(v).toLowerCase().includes(needle))
-    );
-  }, [q, alerts]);
-
-  const handleView = (alert: AlertRow) => {
-    setSelectedAlert(alert);
-    setIsModalOpen(true);
-  };
-
-  const handleCloseModal = () => {
-    setIsModalOpen(false);
-    setSelectedAlert(null);
-  };
-
-  const handleDelete = (id: string) => {
-    console.log("delete", id);
-  };
-
-  // (Optional) test-creation actions kept as-is; adjust/remove if your backend changes
-  const createSingleTestAlert = async () => {
-    try {
-      setIsIngesting(true);
-      setIngestStatusMessage("Creating single test alert...");
-      const response = await fetch("http://localhost:3000/api/ingestion/test-alert", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
-      const data = await response.json();
-      if (response.ok && data.ok) {
-        setIngestStatusMessage(`Test alert created with ID: ${data.alpha_id}`);
-      } else {
-        setIngestStatusMessage(`Failed to create test alert: ${data.error || response.statusText}`);
-      }
-    } catch (error: any) {
-      setIngestStatusMessage(`Error creating test alert: ${error.message}`);
-    } finally {
-      setIsIngesting(false);
     }
-  };
 
-  const createMultipleTestAlerts = async () => {
-    try {
-      setIsIngesting(true);
-      setIngestStatusMessage("Creating 5 test alerts...");
-      const response = await fetch("http://localhost:3000/api/ingestion/test-alerts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ count: 5 }),
-      });
-      const data = await response.json();
-      if (response.ok && data.ok) {
-        setIngestStatusMessage(`Successfully created ${data.created || 0} test alerts`);
-      } else {
-        setIngestStatusMessage(`Failed to create test alerts: ${data.error || response.statusText}`);
-      }
-    } catch (error: any) {
-      setIngestStatusMessage(`Error creating test alerts: ${error.message}`);
-    } finally {
-      setIsIngesting(false);
-    }
-  };
+    const copy = [...filteredRows];
+    copy.sort((a, b) => (sort.dir === "ASC" ? cmp(a, b) : -cmp(a, b)));
+    return copy;
+  }, [filteredRows, sort]);
 
-  const saveInvestigationResponse = async () => {
-    try {
-      setIsIngesting(true);
-      setIngestStatusMessage("Saving investigation response...");
-      const investigationData = {
-        alert_id: "2287008238580863601",
-        qa_history: [
-          {
-            question: "What are the scoring analysis results for this alert?",
-            answer:
-              "The scoring analysis results indicate a true positive verdict for the Rundll32 Proxy Execution alert, with a confidence level of 90%. Both results share identical details regarding the alert, including the same threat ID and classification as a backdoor. The incident status is active and requires immediate attention for containment and remediation.",
-          },
-        ],
-      };
-      const response = await fetch("http://localhost:3000/api/ingestion/save-investigation-response", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(investigationData),
-      });
-      const result = await response.json();
-      if (response.ok && result.ok) {
-        setIngestStatusMessage(`Investigation response saved successfully for alert: ${investigationData.alert_id}`);
-      } else {
-        setIngestStatusMessage(`Failed to save investigation response: ${result.error || response.statusText}`);
-      }
-    } catch (error: any) {
-      setIngestStatusMessage(`Error saving investigation response: ${error.message}`);
-    } finally {
-      setIsIngesting(false);
-    }
-  };
+  function toggle<T>(set: React.Dispatch<React.SetStateAction<Set<T>>>, v: T) {
+    set(prev => {
+      const next = new Set(prev);
+      next.has(v) ? next.delete(v) : next.add(v);
+      return next;
+    });
+  }
+  function resetFilters() {
+    setFSeverity(new Set());
+    setFType(new Set());
+    setFThreat(new Set());
+    setFSource(new Set());
+    setFStatus(new Set());
+    setFVerdict(new Set());
+    setFAssigned(new Set());
+    setTimePreset("24h");
+  }
 
-  const saveSummaryResponse = async () => {
-    try {
-      setIsIngesting(true);
-      setIngestStatusMessage("Saving summary response...");
-      const summaryData = {
-        success: true,
-        alert_id: "3129152689000001234",
-        summary: {
-          executive_summary:
-            "On August 10, 2025, alert 3129152689000001234 was triggered but classified as a false positive with a low confidence score of 12. The alert involved the OneDrive Setup executable, which is verified by a valid Microsoft certificate, indicating benign installer activity.",
-          key_points: [
-            "Alert triggered for OneDrive Setup executable",
-            "Low confidence score of 12% indicates false positive",
-            "Valid Microsoft certificate confirms legitimate software",
-            "No malicious indicators detected in the analysis",
-          ],
-          threat_assessment: {
-            level: "Low",
-            reasoning: "Valid Microsoft certificate and low confidence score",
-            threat_indicators: "None detected",
-            benign_indicators: "Microsoft certificate, legitimate installer",
-          },
-          status_information: {
-            verdict: "False Positive",
-            confidence: "88%",
-            recommended_action: "Dismiss alert",
-          },
-        },
-        metadata: {
-          generation_time_ms: 1250,
-          analyst_notes: "Automated analysis confirmed benign activity",
-        },
-      };
-
-      const response = await fetch("http://localhost:3000/api/ingestion/save-summary-response", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(summaryData),
-      });
-      const result = await response.json();
-      if (response.ok && result.ok) {
-        setIngestStatusMessage(`Summary response saved successfully for alert: ${summaryData.alert_id}`);
-      } else {
-        setIngestStatusMessage(`Failed to save summary response: ${result.error || response.statusText}`);
-      }
-    } catch (error: any) {
-      setIngestStatusMessage(`Error saving summary response: ${error.message}`);
-    } finally {
-      setIsIngesting(false);
-    }
-  };
-
+  // ---- UI (unchanged except grid area is the fixed version) ----
   return (
-    <div className="space-y-4">
-      {/* Toolbar */}
-      <div className="sticky z-10 bg-transparent pt-1 pb-2">
-        <div className="w-full py-2 flex items-center gap-6 backdrop-blur-md">
-          <h3 className="text-3xl font-roboto font-semibold text-white whitespace-nowrap">
+    <div className="h-full w-full" style={{ fontFamily: "Manrope, ui-sans-serif, system-ui" }}>
+      <div className="max-w-[2000px] mx-auto w-full min-w-0">
+        {/* Heading */}
+        <div className="mb-3 md:mb-4">
+          <h1 className="text-[clamp(16px,1.5vw,22px)] font-semibold text-gray-100">
             Smart Alert Management
-          </h3>
-
-          {/* Search */}
-          <div className="flex items-center gap-2 flex-1 max-w-xl ml-2">
-            <div className="relative w-full">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-                <Search className="w-4 h-4" />
-              </span>
-              <input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Search alerts…"
-                className="w-full pl-9 pr-3 h-9 text-sm rounded-md bg-white/5 text-gray-200 placeholder:text-gray-400 border border-white/10 focus:outline-none focus:ring-2 focus:ring-white/20"
-              />
-            </div>
-          </div>
-
-          {/* Live indicator & controls */}
-          <div className="flex items-center gap-3 text-sm">
-            <div className="flex items-center gap-2">
-              <span
-                className={`inline-block w-2.5 h-2.5 rounded-full ${
-                  isAutoRefreshOn ? "bg-green-400 animate-pulse" : "bg-gray-500"
-                }`}
-                title={isAutoRefreshOn ? "Auto-refresh ON" : "Auto-refresh OFF"}
-              />
-              <button
-                onClick={() => setIsAutoRefreshOn((v) => v!)}
-                className="px-2 py-1 rounded-md border border-white/10 text-gray-200 hover:bg-white/10"
-                title="Toggle auto-refresh"
-              >
-                {isAutoRefreshOn ? "Auto: On" : "Auto: Off"}
-              </button>
-              <select
-                value={autoRefreshMs}
-                onChange={(e) => setAutoRefreshMs(Number(e.target.value))}
-                className="bg-white/5 border border-white/10 rounded-md px-2 py-1 text-gray-200"
-                title="Auto-refresh interval"
-              >
-                <option value={3000}>3s</option>
-                <option value={5000}>5s</option>
-                <option value={10000}>10s</option>
-                <option value={30000}>30s</option>
-              </select>
-            </div>
-
-            <div className="text-gray-400 hidden sm:block">Last updated: {lastUpdated || "—"}</div>
-
-            <CustomButton
-              title="Refresh"
-              onClick={() => setReloadToken((v) => v + 1)}
-              className="px-3 py-1 rounded-xl text-white border font-roboto text-sm border-white/10 bg-white/5 hover:bg-white/10 transition-colors"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Ingestion controls (optional) */}
-      <div className="p-6 rounded-xl border border-white/10 bg-white/5 mb-6">
-        <h2 className="text-xl font-semibold text-white mb-4">Test Alert Ingestion & ML Pipeline</h2>
-        <div className="flex flex-wrap gap-3 mb-4">
-          <button
-            onClick={createSingleTestAlert}
-            disabled={isIngesting}
-            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
-          >
-            {isIngesting ? <Loader2 className="w-4 h-4 animate-spin inline mr-2" /> : null}
-            Create Single Alert
-          </button>
-          <button
-            onClick={createMultipleTestAlerts}
-            disabled={isIngesting}
-            className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-opacity-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
-          >
-            {isIngesting ? <Loader2 className="w-4 h-4 animate-spin inline mr-2" /> : null}
-            Create 5 Alerts
-          </button>
-          <button
-            onClick={saveInvestigationResponse}
-            disabled={isIngesting}
-            className="px-4 py-2 bg-orange-600 text-white rounded-md hover:bg-orange-700 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-opacity-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
-          >
-            {isIngesting ? <Loader2 className="w-4 h-4 animate-spin inline mr-2" /> : null}
-            Save Investigation
-          </button>
-          <button
-            onClick={saveSummaryResponse}
-            disabled={isIngesting}
-            className="px-4 py-2 bg-purple-600 text-white rounded-md hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-opacity-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
-          >
-            {isIngesting ? <Loader2 className="w-4 h-4 animate-spin inline mr-2" /> : null}
-            Save Summary
-          </button>
+          </h1>
         </div>
 
-        {ingestStatusMessage && (
-          <div
-            className={`p-3 rounded-md text-sm ${
-              ingestStatusMessage.includes("Error") || ingestStatusMessage.includes("Failed")
-                ? "bg-red-100 text-red-800 border border-red-300"
-                : "bg-green-100 text-green-800 border border-green-300"
-            }`}
-            role="alert"
-          >
-            {ingestStatusMessage}
-          </div>
-        )}
-      </div>
-
-      {/* Main Table */}
-      <div className="rounded-xl border border-white/10 bg-white/5 min-h-screen overflow-auto no-scrollbar">
-        {loading ? (
-          <div className="flex justify-center items-center py-12">
-            <Loader2 className="w-8 h-8 animate-spin text-white" />
-            <span className="ml-2 text-white">Loading alerts...</span>
-          </div>
-        ) : error ? (
-          <div className="text-center py-12 text-red-400">
-            <p>{error}</p>
-            <button
-              onClick={() => setReloadToken((v) => v + 1)}
-              className="mt-2 px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
-            >
-              Retry
+        {/* Card */}
+        <div className="rounded-2xl shadow-sm border border-neutral-700 overflow-hidden bg-[#151515CC] min-w-0">
+          <div className="px-3 py-2 border-b border-neutral-700/60 flex flex-wrap gap-2 items-center">
+            <button className="px-3 py-1.5 rounded-lg bg-neutral-700/60 text-gray-200 text-[13px] hover:bg-neutral-700"
+              onClick={() => setShowFilters(s => !s)}>
+              {showFilters ? "Hide filters" : "Show filters"}
             </button>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-white/10">
-              <thead className="bg-white/10">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Alert ID</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Alpha ID</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Status</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">File Name</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Timestamp</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Severity</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="bg-transparent divide-y divide-white/10">
-                {filtered.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="px-6 py-12 text-center text-gray-400">
-                      {alerts.length === 0
-                        ? "No alerts found."
-                        : "No alerts match your search."}
-                    </td>
-                  </tr>
-                ) : (
-                  filtered.map((alert: any) => {
-                    const alertId = alert.alert_id || alert.alpha_id || "Unknown";
-                    const alphaId = alert.alpha_id || alert.alert_id || "Unknown";
-                    const status = computeDisplayStatus(alert);
-                    const fileName = alert.file_name || "N/A";
-                    const ts = alert.ingested_at || "N/A";
-                    const severity = alert.severity && String(alert.severity).trim() ? alert.severity : "N/A";
 
-                    return (
-                      <tr key={`${alertId}-${alphaId}`} className="hover:bg-white/5">
-                        <td className="px-4 py-3 whitespace-nowrap text-sm text-white">{alertId}</td>
-                        <td className="px-4 py-3 whitespace-nowrap text-sm text-white">{alphaId}</td>
-                        <td className="px-4 py-3 whitespace-nowrap text-sm text-white">{status}</td>
-                        <td className="px-4 py-3 whitespace-nowrap text-sm text-white">{fileName}</td>
-                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-300">{ts}</td>
-                        <td className="px-4 py-3 whitespace-nowrap text-sm text-white">{severity}</td>
-                        <td className="px-4 py-3 whitespace-nowrap text-sm font-medium">
-                          <div className="flex gap-2">
-                            <button
-                              onClick={() => handleView(alert)}
-                              className="text-indigo-400 hover:text-indigo-300 p-1 rounded hover:bg-white/10"
-                              title="View Details"
-                            >
-                              <Eye className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => handleDelete(alertId)}
-                              className="text-red-400 hover:text-red-300 p-1 rounded hover:bg-white/10"
-                              title="Delete"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+            <button className="px-3 py-1.5 rounded-lg bg-neutral-700/60 text-gray-200 text-[13px] hover:bg-neutral-700"
+              onClick={() => setShowColumns(s => !s)}>
+              {showColumns ? "Hide columns" : "Columns"}
+            </button>
+
+            {/* Time filter (hover dropdown) */}
+            <div className="relative group">
+              <button className="px-3 py-1.5 rounded-lg bg-neutral-700/60 text-gray-200 text-[13px] hover:bg-neutral-700">
+                Time: {TIME_LABELS[timePreset]}
+              </button>
+              <div className="absolute z-30 mt-1 hidden group-hover:block bg-neutral-800 border border-neutral-700 rounded-lg shadow-lg py-1 w-48">
+                {(Object.keys(TIME_LABELS) as TimePreset[]).map(p => (
+                  <button
+                    key={p}
+                    className={`w-full text-left px-3 py-1.5 text-[13px] hover:bg-neutral-700/60 ${p === timePreset ? "text-sky-400" : "text-gray-200"}`}
+                    onClick={() => setTimePreset(p)}
+                  >
+                    {TIME_LABELS[p]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <button className="px-3 py-1.5 rounded-lg bg-neutral-700/60 text-gray-200 text-[13px] hover:bg-neutral-700" onClick={resetFilters}>
+              Reset
+            </button>
+
+            <div className="ml-auto flex items-center gap-2 text-[12px] text-gray-300">
+              <Pill>{sortedRows.length}</Pill>
+              <span>of</span>
+              <Pill>{rows.length}</Pill>
+              <span>alerts</span>
+            </div>
           </div>
-        )}
+
+          {/* Filters panel */}
+          {showFilters && (
+            <div className="px-3 py-3 border-b border-neutral-700/60 grid gap-3 md:grid-cols-3 text-[13px] text-gray-200">
+              {/* Severity */}
+              <div>
+                <div className="mb-1 text-gray-300">Severity</div>
+                <div className="flex gap-2 flex-wrap">
+                  {(["low","medium","high"] as Severity[]).map(sv => (
+                    <label key={sv} className="inline-flex items-center gap-1">
+                      <input type="checkbox" className="accent-sky-400" checked={fSeverity.has(sv)} onChange={() => toggle(setFSeverity, sv)} />
+                      <span className="capitalize">{sv}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Incident type */}
+              <div>
+                <div className="mb-1 text-gray-300">Incident type</div>
+                <div className="flex gap-2 flex-wrap">
+                  {(["escalated","non escalated"] as IncidentType[]).map(t => (
+                    <label key={t} className="inline-flex items-center gap-1">
+                      <input type="checkbox" className="accent-sky-400" checked={fType.has(t)} onChange={() => toggle(setFType, t)} />
+                      <span className="capitalize">{t}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Threat type */}
+              <div>
+                <div className="mb-1 text-gray-300">Threat type</div>
+                <div className="flex gap-2 flex-wrap">
+                  {(["phishing","malware"] as ThreatType[]).map(t => (
+                    <label key={t} className="inline-flex items-center gap-1">
+                      <input type="checkbox" className="accent-sky-400" checked={fThreat.has(t)} onChange={() => toggle(setFThreat, t)} />
+                      <span className="capitalize">{t}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Source */}
+              <div>
+                <div className="mb-1 text-gray-300">Incident source</div>
+                <div className="flex gap-2 flex-wrap">
+                  {(["EDR","EMAIL","Identity"] as IncidentSource[]).map(src => (
+                    <label key={src} className="inline-flex items-center gap-1">
+                      <input type="checkbox" className="accent-sky-400" checked={fSource.has(src)} onChange={() => toggle(setFSource, src)} />
+                      <span>{src}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Status */}
+              <div>
+                <div className="mb-1 text-gray-300">Status</div>
+                <div className="flex gap-2 flex-wrap">
+                  {(["resolved","in progress"] as IncidentStatus[]).map(st => (
+                    <label key={st} className="inline-flex items-center gap-1">
+                      <input type="checkbox" className="accent-sky-400" checked={fStatus.has(st)} onChange={() => toggle(setFStatus, st)} />
+                      <span className="capitalize">{st}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Verdict */}
+              <div>
+                <div className="mb-1 text-gray-300">Final verdict</div>
+                <div className="flex gap-2 flex-wrap">
+                  {(["tp","fp","escalate"] as FinalVerdict[]).map(v => (
+                    <label key={v} className="inline-flex items-center gap-1">
+                      <input type="checkbox" className="accent-sky-400" checked={fVerdict.has(v)} onChange={() => toggle(setFVerdict, v)} />
+                      <span className="uppercase">{v}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Assigned to (scrollable) */}
+              <div className="md:col-span-2">
+                <div className="mb-1 text-gray-300">Assigned to</div>
+                <div className="rounded-lg border border-neutral-700/60 bg-neutral-800/60 max-h-40 overflow-y-auto pr-2">
+                  <div className="p-2 grid grid-cols-1 gap-2">
+                    {assignedNames.map(name => (
+                      <label key={name} className="inline-flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          className="accent-sky-400"
+                          checked={fAssigned.has(name)}
+                          onChange={() => {
+                            setFAssigned(prev => {
+                              const next = new Set(prev);
+                              next.has(name) ? next.delete(name) : next.add(name);
+                              return next;
+                            });
+                          }}
+                        />
+                        <span className="text-gray-200">{name}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div className="mt-1 text-[12px] text-gray-400">Scroll to view more assignees</div>
+              </div>
+            </div>
+          )}
+
+          {/* Columns panel */}
+          {showColumns && (
+            <div className="px-3 py-3 border-b border-neutral-700/60 grid gap-2 md:grid-cols-3 text-[13px] text-gray-200">
+              {ALL_KEYS.map(k => (
+                <label key={k} className="inline-flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    className="accent-sky-400"
+                    checked={visible[k]}
+                    onChange={() => setVisible(v => ({ ...v, [k]: !v[k] }))}
+                  />
+                  <span className="capitalize">{k.replace(/([A-Z])/g, " $1")}</span>
+                </label>
+              ))}
+            </div>
+          )}
+
+          {/* Grid area (width/scroll already fixed) */}
+          <div className="p-2 md:p-3">
+            <div className="h-[min(75vh,900px)] min-h-[420px] w-full min-w-0">
+              <DataGrid<AlertRow>
+                columns={orderedColumns}
+                rows={sortedRows}
+                rowKeyGetter={(r: AlertRow) => r.id}
+                defaultColumnOptions={{ sortable: false, resizable: true }}  // custom sort via menu
+                className="rdg rdg-dark w-full h-full rounded-xl"
+                style={{ height: "100%", width: "100%", ...gridThemeVars }}
+              />
+            </div>
+          </div>
+        </div>
+        {/* /Card */}
       </div>
-
-      {/* Modal */}
-      {selectedAlert && (
-        <AlertDetailModal alert={selectedAlert} isOpen={isModalOpen} onClose={handleCloseModal} />
-      )}
     </div>
   );
 }

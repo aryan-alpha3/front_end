@@ -4,11 +4,12 @@ import AppHeader from "@/components/common/AppHeader";
 
 export default function AppLayout() {
   return (
-    <div className="flex min-h-screen w-full bg-gray-50">
+    // <div className="flex min-h-screen w-full bg-gray-50">
+    <div className="flex min-h-screen w-full bg-gray-50 overflow-x-hidden">
       <Sidebar />
-      {/* Main column must allow children to shrink, and contain overflow */}
-      <main className="pl-16 flex flex-col flex-1 min-h-0 overflow-hidden">
-        {/* Header shouldn't flex-grow; keep it fixed-height in the flow */}
+
+      {/* <main className="pl-16 flex flex-col flex-1 min-h-0"> */}
+       <main className="pl-16 flex flex-col flex-1 min-h-0 min-w-0">
         <div className="shrink-0">
           <AppHeader
             modelOnline={true}
@@ -19,8 +20,9 @@ export default function AppLayout() {
           />
         </div>
 
-        {/* This is the true viewport area under the header */}
-        <div className="flex-1 min-h-0 overflow-hidden p-2  bg-neutral-800">
+        {/* True viewport area under the header */}
+        {/* <div className="flex-1 min-h-0 overflow-hidden p-2  bg-neutral-800"> */}
+         <div className="flex-1 min-h-0 min-w-0 overflow-hidden p-2 bg-neutral-800">
           <Outlet />
         </div>
       </main>

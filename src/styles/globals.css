@@ -13,3 +13,25 @@
 
 .no-scrollbar::-webkit-scrollbar { display: none }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none }
+
+html, body, #root { max-width: 100%; overflow-x: hidden; }
+
+/* Sticky right-pinned column (header + cells) */
+.rdg .rdg-header-cell.pin-right,
+.rdg .rdg-cell.pin-right {
+  position: sticky;
+  right: 0;
+  z-index: 3;
+  background: var(--rdg-background-color);
+  box-shadow: -1px 0 0 var(--rdg-border-color);
+}
+.rdg .rdg-header-cell.pin-right {
+  background: var(--rdg-header-background-color);
+  z-index: 4;
+}
+
+/* Let header dropdowns overflow outside the header cell */
+.rdg .rdg-header-row,
+.rdg .rdg-header-cell {
+  overflow: visible !important;
+}

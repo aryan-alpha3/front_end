@@ -160,7 +160,7 @@ const sevData: SeverityData = {
           FTE Saved
         </div>
         </span>
-        <div className="mt-1 font-manrope text-white text-white font-semibold tracking-tight text-[clamp(1.1rem,2.4vw,1.8rem)]">
+        <div className="mt-1 font-manrope text-white  font-semibold tracking-tight text-[clamp(1.1rem,2.4vw,1.8rem)]">
           {fteSavedCost}
         </div>
       </div>
