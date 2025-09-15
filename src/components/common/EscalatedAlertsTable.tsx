@@ -69,14 +69,14 @@ export default function EscalatedAlertsTable({
       <div className="flex items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-left font-medium text-slate-300 font-manrope leading-snug text-[clamp(0.8rem,1vw,1rem)]">
           <ShieldAlert className="w-4 h-4 text-red-400" />
-          Top 5 Escalated Alerts
+          Recent Escalated Alerts
         </h3>
 
         {/* Filter button showing current filter */}
         <button
           type="button"
           onClick={toggleFilter}
-          className="shrink-0 inline-flex items-center gap-2 rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-[clamp(0.7rem,0.9vw,0.85rem)] text-slate-200 hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-white/20"
+          className="shrink-0 inline-flex items-center gap-2 rounded-md border border-white/10 bg-[#8E4FB3]/30 px-2.5 py-1 text-[clamp(0.7rem,0.9vw,0.85rem)] text-slate-200 hover:bg-white/10 "
           aria-label={`Toggle filter (currently ${filter})`}
           title={`Click to view ${filter === "Resolved" ? "Unresolved" : "Resolved"}`}
         >
@@ -92,12 +92,19 @@ export default function EscalatedAlertsTable({
         >
           <thead>
             <tr className="text-slate-400">
-              <th scope="col" className="text-left font-medium font-manrope px-2 py-1.5 whitespace-nowrap">
+              {/* <th scope="col" className="text-left font-medium font-manrope px-2 py-1.5 whitespace-nowrap">
                  <span className="flex items-center gap-1">
                   <ShieldX className="w-4 h-4 text-red-600" />
                   Alert ID
                 </span>
+              </th> */}
+               <th scope="col" className="text-left font-medium font-manrope px-2 py-1.5 whitespace-nowrap">
+                 <span className="flex items-center gap-1">
+                  <CopyX className="w-4 h-4 text-amber-200" />
+                  Incident Source
+                </span>
               </th>
+
               <th scope="col" className="text-left font-medium font-manrope px-2 py-1.5 whitespace-nowrap">
                  <span className="flex items-center gap-1">
                   <TriangleAlert className="w-4 h-4 text-yellow-400" />
@@ -105,12 +112,7 @@ export default function EscalatedAlertsTable({
                 </span>
               </th>
               
-              <th scope="col" className="text-left font-medium font-manrope px-2 py-1.5 whitespace-nowrap">
-                 <span className="flex items-center gap-1">
-                  <CopyX className="w-4 h-4 text-amber-200" />
-                  Incident Source
-                </span>
-              </th>
+             
               <th scope="col" className="text-left font-medium font-manrope px-2 py-1.5 whitespace-nowrap">
                  <span className="flex items-center gap-1">
                   <LocateOff className="w-4 h-4 text-blue-300" />
@@ -136,13 +138,7 @@ export default function EscalatedAlertsTable({
             ) : (
               rows.map((r) => (
                 <tr key={r.alertId} className="border-b border-neutral-800">
-                  <td className="px-2 py-1.5 font-manrope whitespace-nowrap  ">{r.alertId}</td>
-                  <td className="px-2 py-1.5 font-manrope whitespace-nowrap">
-                    <span className={["px-2 py-0.5 font-manrope rounded-md text-xs", pillClasses(r.severity)].join(" ")}>
-                      {r.severity}
-                    </span>
-                  </td>
-                  
+                  {/* <td className="px-2 py-1.5 font-manrope whitespace-nowrap  ">{r.alertId}</td> */}
                   <td className="px-2 py-1.5 font-manrope text-center whitespace-nowrap">
   {(() => {
     const IconOrPath = getIncidentSourceIcon(r.incidentSource);
@@ -161,6 +157,13 @@ export default function EscalatedAlertsTable({
     return <FallbackIcon className="w-5 h-5 text-red-400 inline-block" />;
   })()}
 </td>
+                  <td className="px-2 py-1.5 font-manrope whitespace-nowrap">
+                    <span className={["px-2 py-0.5 font-manrope rounded-md text-xs", pillClasses(r.severity)].join(" ")}>
+                      {r.severity}
+                    </span>
+                  </td>
+                  
+                  
                   <td className="px-2 py-1.5 font-manrope whitespace-nowrap">{r.incidentType}</td>
                   <td className="px-2 py-1.5 font-manrope whitespace-nowrap">{r.analystAssigned}</td>
                 </tr>

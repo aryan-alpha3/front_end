@@ -14,11 +14,7 @@ import {
 ChartJS.register(ArcElement, Tooltip, Legend);
 
 interface DonutAlertClassificationProps {
-  values: {
-    malware:number;
-    ransomware:number;
-    phishing:number;
-  };
+  values: Record<string, number>;
   className?: string;
 }
 
@@ -26,33 +22,27 @@ export default function DonutAlertClassification({
   values,
   className = "",
 }: DonutAlertClassificationProps) {
-  // Requested palette (only 2 provided); add a fallback for the 3rd slice.
-  // const backgroundColorsBase = [
-  //   "rgba(75, 192, 192, 0.6)", // teal
-  //   "rgba(255, 99, 132, 0.6)", // red
-  // ];
-  // const borderColorsBase = [
-  //   "rgba(75, 192, 192, 1)",
-  //   "rgba(255, 99, 132, 1)",
-  // ];
 const backgroundColorsBase = [
-  "rgba(75, 192, 192, 0.6)",  // teal
-  "rgba(226, 232, 240, 0.6)",  // red
-  "rgba(54, 162, 235, 0.6)",  // cyan / sky blue
+  "rgba(153, 102, 255, 0.6)",  // purple
+  "rgba(226, 232, 240, 0.6)",  // gray
+  "rgba(75, 192, 192, 0.6)", // teal
 ];
 
 const borderColorsBase = [
-  "rgba(75, 192, 192, 1)",    // teal
-  "rgba(226, 232, 240, 1)",    // red
-  "rgba(54, 162, 235, 1)",    // cyan / sky blue
+  "rgba(153, 102, 255, 1)",    // purple
+  "rgba(226, 232, 240, 1)",    // gray
+  "rgba(75, 192, 192, 0.6)", // teal
 ];
+
 
 
   const fallbackBg = "rgba(53, 162, 235, 0.6)"; // blue fallback
   const fallbackBorder = "rgba(53, 162, 235, 1)";
 
-  const labels = ["Malware", "Ransomware","Phishing"];
-  const valuesArr = [values.malware, values.ransomware,values.phishing];
+  // Convert dynamic values object to arrays
+  const threatEntries = Object.entries(values).filter(([_, count]) => count > 0);
+  const labels = threatEntries.map(([threat, _]) => threat.charAt(0).toUpperCase() + threat.slice(1));
+  const valuesArr = threatEntries.map(([_, count]) => count);
 
   const bgColors = useMemo(() => {
     const arr = [...backgroundColorsBase];

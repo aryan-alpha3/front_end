@@ -228,6 +228,7 @@ export const RotatingBrain: React.FC<RotatingBrainProps> = React.memo(
     style={{
       letterSpacing: "0.02em",
       textShadow: "0 0 12px var(--tint)",
+      fontFamily:"manrope"
     }}
   >
     {value}

@@ -23,22 +23,22 @@ const NAV_ITEMS: Item[] = [
 const railBase =
   "fixed left-0 top-0 h-screen w-16 flex flex-col items-center border-r";
 const railColors =
-  "bg-[#05090d] border-white/10"; // very dark blue, near-black
+  "bg-[#0c0c0c] border-white/10"; // very dark blue, near-black
 
 const iconButton =
-  "inline-flex items-center justify-center rounded-md hover:bg-[#032e30] transition focus:outline-none focus:ring-2 focus:ring-white/20";
+  "inline-flex items-center justify-center rounded-md hover:bg-fuchsia-400/40 transition focus:outline-none focus:ring-2 focus:ring-white/20";
 
 const iconLinkBase =
   "w-10 h-10 flex items-center justify-center rounded-md transition ";
 const iconLinkActive =
-  "bg-[#032e30] text-white";
+  "bg-fuchsia-400/40 text-white";
 const iconLinkInactive =
-  "text-gray-200 hover:bg-white/10 hover:text-[#032e30]";
+  "text-gray-200 hover:bg-white/10 hover:text-fuchsia-400/40";
 
 const expandedPanelBase =
   "fixed left-0 top-0 h-screen w-72 max-w-[80vw] shadow-xl border-r";
 const expandedPanelColors =
-  "bg-[#0b1116] border-white/10";
+  "bg-[#0c0c0c] border-white/10";
 
 export default function Sidebar() {
   const [open, setOpen] = useState(false);
@@ -120,13 +120,13 @@ export default function Sidebar() {
                     [
                       "flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition",
                       "hover:bg-white/10",
-                      isActive ? "bg-[#032e30] text-white" : "text-gray-300",
+                      isActive ? "bg-fuchsia-400/40 text-white" : "text-gray-300",
                     ].join(" ")
                   }
                   onClick={() => setOpen(false)}
                 >
                   <Icon className="w-5 h-5" />
-                  <span>{label}</span>
+                  <span className="font-manrope">{label}</span>
                 </NavLink>
               ))}
             </nav>

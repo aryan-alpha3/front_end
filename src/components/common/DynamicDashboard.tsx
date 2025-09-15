@@ -81,7 +81,7 @@ function SourceNode({ data }: any) {
     <div className="flex items-center gap-2">
       <Icon />
       <div className=" px-3 rounded-2xl flex items-center justify-center">
-        <span className="text-white text-base font-roboto ">{data?.displayName ?? data?.label}</span>
+        <span className="text-white text-base font-light font-manrope ">{data?.displayName ?? data?.label}</span>
       </div>
       <Handle type="source" position={Position.Right} id="out" style={{ opacity: 0, width: 0, height: 0 }} />
     </div>
@@ -103,7 +103,7 @@ function ShieldNode() {
 function MiniBrainNode({ data }: any) {
   return (
     <div className="relative">
-      <RotatingBrain size={200} value='12'/>
+      <RotatingBrain size={200} value='320' className="font-manrope "/>
       <Handle type="target" position={Position.Left} id="in" style={{ opacity: 0, width: 0, height: 0 }} />
       <Handle type="source" position={Position.Right} id="out" style={{ opacity: 0, width: 0, height: 0 }} />
       <Handle type="source" position={Position.Bottom} id="out-bottom" style={{ opacity: 0, width: 0, height: 0 }} />
@@ -114,8 +114,8 @@ function MiniBrainNode({ data }: any) {
 function AutoBrainNode({ data }: any) {
   return (
     <div className="relative top-8 left-6">
-      <RotatingBrain color={YELLOW} size={120} value={data?.value ?? 0} />
-      <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-sm text-yellow-300 font-semibold select-none">
+      <RotatingBrain color={"#22C55E"} size={120} value={data?.value ?? 0} />
+      <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-md text-[rgba(34,197,94,1)] font-normal font-manrope select-none">
         {data?.label ?? "autoresolved"}
       </div>
       <Handle type="target" position={Position.Left} id="in" style={{ opacity: 0, width: 0, height: 0 }} />
@@ -126,8 +126,8 @@ function AutoBrainNode({ data }: any) {
 function EscalateBrainNode({ data }: any) {
   return (
     <div className="relative top-2 left-2">
-      <RotatingBrain color={ESC_RED} size={120} value={data?.value ?? 0} />
-      <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-sm text-red-300 font-semibold select-none">
+      <RotatingBrain color={"#FFB000"} size={120} value={data?.value ?? 0} />
+      <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-md text-yellow-500 font-normal font-manrope select-none">
         {data?.label ?? "escalate"}
       </div>
       <Handle type="target" position={Position.Left} id="in" style={{ opacity: 0, width: 0, height: 0 }} />
@@ -136,49 +136,97 @@ function EscalateBrainNode({ data }: any) {
   );
 }
 
-// function LabelNode({ data }: any) {
-//   return (
-//     <div
-//       className={[
-//         "select-none border rounded-md px-3 py-1 text-sm",
-//         "bg-black/40 text-white border-white/10 shadow-md",
-//         data?.className || "",    // 👈 override or extend classes
-//       ].join(" ")}
-//       style={data?.style}          // 👈 inline CSS support
-//     >
-//       {data?.text}
-//       <Handle
-//         type="target"
-//         position={Position.Left}
-//         id="in"
-//         style={{ opacity: 0, width: 0, height: 0 }}
-//       />
-//     </div>
-//   );
-// }
 
-function LabelNode({ data }: any) {
+
+function LabelNode({
+  data,
+}: {
+  data: {
+    value?: number | string;
+    label?: string;
+    /** "resolved" | "unresolved" | "leads" */
+    variant?: string;
+    size?: "sm" | "md" | "lg";
+    className?: string;
+  };
+}) {
+  const value = data?.value ?? 0;
+  const label = data?.label ?? "";
+  const variant = (data?.variant ?? "leads").toLowerCase();
+  const size = data?.size ?? "md";
+
+  // size presets (no inline styles)
+  const circleSize =
+    size === "sm"
+      ? "w-16 h-16"   
+      : size === "lg"
+      ? "w-32 h-32"  
+      : "w-24 h-24";  
+
+  const valueSize =
+    size === "sm"
+      ? "text-[clamp(12px,2vw,18px)]"
+      : size === "lg"
+      ? "text-[clamp(18px,3vw,32px)]"
+      : "text-[clamp(14px,2.5vw,24px)]";
+
+  // variant tints via Tailwind arbitrary RGBA (no inline CSS)
+  const variants: Record<
+    string,
+    { circle: string; value: string; caption: string }
+  > = {
+    resolved: {
+      circle:
+        "bg-[rgba(34,197,94,0.05)] border border-[rgba(34,197,94,0.35)]",      // emerald
+      value: "text-[rgba(34,197,94,1)]",
+      caption: "text-[rgba(34,197,94,0.85)]",
+    },
+    unresolved: {
+      circle:
+        "bg-[rgba(255,43,43,0.05)] border border-[rgba(255,43,43,0.35)]",       // red
+      value: "text-[rgba(255,43,43,1)]",
+      caption: "text-[rgba(255,43,43,0.85)]",
+    },
+    leads: {
+      circle:
+        "bg-[rgba(0,209,255,0.05)] border border-[rgba(0,209,255,0.35)]",       // cyan
+      value: "text-[rgba(0,209,255,1)]",
+      caption: "text-[rgba(0,209,255,0.85)]",
+    },
+  };
+
+  const c = variants[variant] ?? variants.leads;
+
   return (
     <div
       className={[
-        "select-none flex items-center justify-center",
-        "w-20 h-20", // square base for diamond
+        "select-none flex flex-col items-center justify-center gap-1",
         data?.className || "",
       ].join(" ")}
-      style={{
-        transform: "rotate(45deg)",
-        ...data?.style, // allow inline overrides
-      }}
     >
-      {/* Rotate text back so it’s straight */}
+      {/* circle with centered number (no glow/rotation) */}
       <div
-        className="text-sm font-medium"
-        style={{ transform: "rotate(-45deg)" }}
+        className={[
+          "rounded-full grid place-items-center font-manrope font-extrabold leading-none",
+          circleSize,
+          c.circle,
+        ].join(" ")}
       >
-        {data?.text}
+        <span className={["leading-none", valueSize, c.value].join(" ")}>
+          {value}
+        </span>
       </div>
 
-      {/* Keep invisible handle for connections */}
+      {/* caption under the circle */}
+      <div
+        className={["font-normal font-manrope tracking-wide text:md", c.caption].join(
+          " "
+        )}
+      >
+        {label}
+      </div>
+
+      {/* hidden handle for connections */}
       <Handle
         type="target"
         position={Position.Left}
@@ -188,6 +236,9 @@ function LabelNode({ data }: any) {
     </div>
   );
 }
+
+
+
 
 
 
@@ -225,7 +276,7 @@ function VendorPulseEdge(props: any) {
   return (
     <>
       <BaseEdge path={path} style={{ stroke: color, strokeWidth: 0.5 }} />
-      <BaseEdge path={path} style={{ stroke: color, strokeWidth: 2, strokeDasharray: 12, animation: "dash-move 1.6s linear infinite" }} />
+      <BaseEdge path={path} style={{ stroke: color, strokeWidth: 0.5, strokeDasharray: 5, animation: "dash-move 1.6s linear infinite" }} />
       <EdgePulses path={path} pulses={data?.pulses ?? []} />
     </>
   );
@@ -242,7 +293,7 @@ function CurvedEdge(props: any) {
   return (
     <>
       <BaseEdge path={path} style={{ stroke: color, strokeWidth: 0.5 }} />
-      <BaseEdge path={path} style={{ stroke: color, strokeWidth: 2, strokeDasharray: dashed ? 12 : undefined, animation: dashed ? "dash-move 1.6s linear infinite" : undefined }} />
+      <BaseEdge path={path} style={{ stroke: color, strokeWidth: 0.5, strokeDasharray: dashed ? 5 : undefined, animation: dashed ? "dash-move 1.6s linear infinite" : undefined }} />
       {label ? (
         <EdgeLabelRenderer>
           <div
@@ -283,7 +334,7 @@ function StepEdgeStyled(props: any) {
   return (
     <>
       <BaseEdge path={path} style={{ stroke: color, strokeWidth: 0.5 }} />
-      <BaseEdge path={path} style={{ stroke: color, strokeWidth: 2, strokeDasharray: dashed ? 12 : undefined, animation: dashed ? "dash-move 1.6s linear infinite" : undefined }} />
+      <BaseEdge path={path} style={{ stroke: color, strokeWidth: 0.5, strokeDasharray: dashed ? 5 : undefined, animation: dashed ? "dash-move 1.6s linear infinite" : undefined }} />
       {label ? (
         <EdgeLabelRenderer>
           <div
@@ -339,8 +390,8 @@ function MiniToAutoEdge(props: any) {
         path={path}
         style={{
           stroke: color,
-          strokeWidth: 2,
-          strokeDasharray: dashed ? 12 : undefined,
+          strokeWidth: 0.5,
+          strokeDasharray: dashed ? 5 : undefined,
           animation: dashed ? "dash-move 1.6s linear infinite" : undefined,
         }}
       />
@@ -399,22 +450,21 @@ export default function ThreatVisualizationbeta({
 }: ThreatVizProps) {
   // ---------------- Explicit Layout (absolute numbers) ----------------
   // Vendors: keep as-is
-  const vendorX = -700;
+  const vendorX = -1000;
   const vendorYs = [30, 93.333, 156.667, 220, 283.333, 346.667, 410, 473.333, 536.667, 600, 663.333];
 
   // Core nodes explicit positions
-  const miniPos = { x: 1, y: 240 };         // Id-12
-  const incidentsPos = { x: -100, y: 300 };    // label before Id-12
-  const shieldPos = { x: 400, y: 188 };       // Id-13
-  const autoPos = { x: 950, y: 450 };        // Id-14 (yellow)
-  const escalPos = { x: 970, y: 50 };        // Id-15 (red)
-  const resolvedPos = { x: 1250, y: 20 };     // Id-16 (text)
-  const unresolvedPos = { x: 1250, y: 200 };  // Id-17 (text)
+  const miniPos = { x: -550, y: 240 };         // Id-12
+  // const incidentsPos = { x: -100, y: 300 };    // label before Id-12
+  const shieldPos = { x: -150, y: 188 };       // Id-13
+  const autoPos = { x: 650, y: 450 };        // Id-14 (yellow)
+  const escalPos = { x: 670, y: 50 };        // Id-15 (red)
+  const resolvedPos = { x: 1100, y: 20 };     // Id-16 (text)
+  const unresolvedPos = { x: 1100, y: 200 };  // Id-17 (text)
 
-  // NEW: label positions (tweak to taste)
-const leadsLabelPos = { x: 250, y: 350 };
-// const autoLabelPos  = { x: 270, y: 540 };
-const caseLabelPos  = { x: 840, y: 300 };
+  //  label positions 
+const leadsLabelPos = { x: -300, y: 370 };
+
 
   // ---------------- Nodes ----------------
   const [nodes, setNodes] = useState<Node[]>([
@@ -434,8 +484,6 @@ const caseLabelPos  = { x: 840, y: 300 };
     // Id-12: Triage Brain (blue)
     { id: "mini", type: "miniBrainNode", position: miniPos, data: { value: leads } },
 
-    // Incidents label just before mini brain
-    { id: "incidentsLabel", type: "labelNode", position: incidentsPos, data: { text: `Incidents (${incidents})`, className: "bg-red-600/20 text-red-200" } },
 
     // Id-13: FuturisticShield
     { id: "shield", type: "shieldNode", position: shieldPos, data: {} },
@@ -447,57 +495,50 @@ const caseLabelPos  = { x: 840, y: 300 };
     { id: "escalate", type: "escalateBrainNode", position: escalPos, data: { value: escalated, label: `escalate${escalated ? ` (${escalated})` : ""}` } },
 
     // Id-16 & Id-17: simple text nodes
-    { id: "resolvedLabel", type: "labelNode", position: resolvedPos, data: { text: `Resolved${resolved ? ` (${resolved})` : ""}` } },
-    { id: "unresolvedLabel", type: "labelNode", position: unresolvedPos, data: { text: `Unresolved${unresolved ? ` (${unresolved})` : ""}` } },
+    { id: "resolvedLabel", type: "labelNode", position: resolvedPos, data: {
+    value: resolved ?? 0,
+    label: "Resolved",
+    variant: "resolved",
+    size: "md",
+  }
+},
 
-    // NEW: free labels
-  { id: "leadsLabel", type: "labelNode", position: leadsLabelPos, data: { text: `Leads (${leads ?? 0})`,className: "bg-blue-600/20 text-blue-300 border-blue-400/40 shadow-lg rounded-full uppercase",
-    style: { fontSize: "14px", letterSpacing: "0.05em" } } },
-  // { id: "autoFreeLabel", type: "labelNode", position: autoLabelPos, data: { text: autoResolved ? `Autoresolved (${autoResolved})` : "Autoresolved",className: "bg-blue-500/10 text-blue-200 border-blue-300/40 italic tracking-wide", } },
-  { id: "caseFreeLabel", type: "labelNode", position: caseLabelPos, data: { text: "Case",className: "bg-yellow-500/20 text-yellow-300 border-yellow-400/40 font-bold", } },
+{ id: "unresolvedLabel", type: "labelNode", position: unresolvedPos, data: {
+    value: unresolved ?? 0,
+    label: "Unresolved",
+    variant: "unresolved",
+    size: "md",
+  }
+},
+
+{ id: "leadsLabel", type: "labelNode", position: leadsLabelPos, data: {
+    value: leads ?? 0,
+    label: "Leads",
+    variant: "leads",
+    size: "sm",
+  }
+},
+
+
   ]);
-
-  // Update dynamic labels when counts change
-  // useEffect(() => {
-  //   setNodes((nds) =>
-  //     nds.map((n) =>
-  //       n.id === "incidentsLabel"
-  //         ? { ...n, data: { ...n.data, text: `Incidents (${incidents})` } }
-  //         : n.id === "auto"
-  //         ? { ...n, data: { ...n.data, value: autoResolved, label: `Autoresolved${autoResolved ? ` (${autoResolved})` : ""}` } }
-  //         : n.id === "escalate"
-  //         ? { ...n, data: { ...n.data, value: escalated, label: `Escalate${escalated ? ` (${escalated})` : ""}` } }
-  //         : n.id === "resolvedLabel"
-  //         ? { ...n, data: { ...n.data, text: `Resolved${resolved ? ` (${resolved})` : ""}` } }
-  //         : n.id === "unresolvedLabel"
-  //         ? { ...n, data: { ...n.data, text: `Unresolved${unresolved ? ` (${unresolved})` : ""}` } }
-  //         : n.id === "mini"
-  //         ? { ...n, data: { ...n.data, value: leads } }
-  //         : n
-  //     )
-  //   );
-  // }, [incidents, leads, autoResolved, escalated, resolved, unresolved]);
 
   useEffect(() => {
   setNodes((nds) =>
     nds.map((n) =>
-      n.id === "incidentsLabel"
-        ? { ...n, data: { ...n.data, text: `Incidents (${incidents ?? 0})` } }
-      : n.id === "auto"
+      // n.id === "incidentsLabel"
+      //   ? { ...n, data: { ...n.data, text: `Incidents (${incidents ?? 0})` } }
+       n.id === "auto"
         ? { ...n, data: { ...n.data, value: autoResolved, label: `Autoresolved${autoResolved ? ` (${autoResolved})` : ""}` } }
       : n.id === "escalate"
         ? { ...n, data: { ...n.data, value: escalated, label: `Escalate${escalated ? ` (${escalated})` : ""}` } }
       : n.id === "resolvedLabel"
-        ? { ...n, data: { ...n.data, text: `Resolved${resolved ? ` (${resolved})` : ""}` } }
+        ? { ...n, data: { ...n.data, value: resolved ?? 0, label: "Resolved" } }
       : n.id === "unresolvedLabel"
-        ? { ...n, data: { ...n.data, text: `Unresolved${unresolved ? ` (${unresolved})` : ""}` } }
+        ? { ...n, data: { ...n.data, value: unresolved ?? 0, label: "Unresolved" } }
       : n.id === "mini"
         ? { ...n, data: { ...n.data, value: leads } }
-      // NEW: update free labels
       : n.id === "leadsLabel"
-        ? { ...n, data: { ...n.data, text: `Leads (${leads ?? 0})` } }
-      : n.id === "autoFreeLabel"
-        ? { ...n, data: { ...n.data, text: autoResolved ? `Autoresolved (${autoResolved})` : "Autoresolved" } }
+        ? { ...n, data: { ...n.data, value: leads ?? 0, label: "Leads" } }
       : n
     )
   );
@@ -538,21 +579,6 @@ const caseLabelPos  = { x: 840, y: 300 };
       data: { pulses: edgePulses["e-mini-shield"] ?? [], color: edgeColors["e-mini-shield"] || BLUE, dashed: true },
     };
 
-    // Mini -> Auto (curved)
-    // const miniToAuto: Edge = {
-    //   id: "e-mini-auto",
-    //   source: "mini",
-    //   sourceHandle: "out-bottom",
-    //   target: "auto",
-    //   targetHandle: "in",
-    //   type:"miniAutoBeam",
-    //   // label: autoResolved ? `autoresolved (${autoResolved})` : "autoresolved",
-    //   data: { pulses: edgePulses["e-mini-auto"] ?? [], color: edgeColors["e-mini-auto"] || BLUE, dashed: true, offset: 120, },
-    //   style: {
-    //     strokeWidth: 2,
-    //     stroke: edgeColors["e-mini-auto"] || YELLOW,
-    //   },
-    // };
 
     // Shield -> Escalate (curvy, label Case)
     const shieldToEscalate: Edge = {
@@ -645,7 +671,7 @@ const caseLabelPos  = { x: 840, y: 300 };
 
   return (
     <ReactFlowProvider>
-      <div ref={wrapperRef} className="relative rounded-2xl overflow-hidden  bg-gradient-to-r from-[#0A0A0A] to-[#202020] h-full w-full">
+      <div ref={wrapperRef} className="relative rounded-2xl overflow-hidden  bg-gradient-to-r from-[#0A0A0A] to-[#202020]  h-full w-full">
         <style>{`
           @keyframes dash-move { to { stroke-dashoffset: -24; } }
           @keyframes pulse-move { to { offset-distance: 100%; } }

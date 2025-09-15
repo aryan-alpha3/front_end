@@ -4,6 +4,7 @@ import AppLayout from '@/layouts/AppLayout'
 import LandingPage from '@/pages/Landing/LandingPage'
 import DashboardPage from '@/pages/Dashboard/DashboardPage'
 import AlertsPage from '@/pages/Alerts/AlertsPage'
+import AlertDetailsPage from '@/pages/Alerts/AlertDetailsPage'
 
 export default function AppRoutes() {
   return (
@@ -18,6 +19,7 @@ export default function AppRoutes() {
         <Route index element={<Navigate to="dashboard" replace />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="alerts" element={<AlertsPage />} />
+        <Route path="alerts/:alphaId" element={<AlertDetailsPage />} />
       </Route>
 
       {/* Fallback */}

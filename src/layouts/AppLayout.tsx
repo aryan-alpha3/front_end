@@ -22,7 +22,7 @@ export default function AppLayout() {
 
         {/* True viewport area under the header */}
         {/* <div className="flex-1 min-h-0 overflow-hidden p-2  bg-neutral-800"> */}
-         <div className="flex-1 min-h-0 min-w-0 overflow-hidden p-2 bg-neutral-800">
+         <div className="flex-1 min-h-0 min-w-0 overflow-hidden p-2 bg-[#151515]">
           <Outlet />
         </div>
       </main>

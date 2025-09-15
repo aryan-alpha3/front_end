@@ -13,7 +13,7 @@ export default function AppHeader({
 }: AppHeaderProps) {
   return (
     <header
-      className="sticky top-0 z-30 h-14  bg-[#05090d] "
+      className="sticky top-0 z-30 h-14  bg-[#0c0c0c] "
     >
       <div className="h-full px-4 border-b border-white/10 flex items-center justify-between">
         {/* Left area (optional page title placeholder) */}
@@ -26,7 +26,7 @@ export default function AppHeader({
                 value={''}
                 onChange={()=>{}}
                 placeholder="Search alerts…"
-                className="w-[32vw] pl-9 pr-3 h-9 text-sm rounded-md bg-white/5 text-gray-200 placeholder:text-gray-400 border border-white/10 focus:outline-none focus:ring-2 focus:ring-white/20"
+                className="w-[32vw] pl-9 pr-3 h-9 font-manrope font-light text-sm rounded-md bg-white/5 text-gray-200 placeholder:text-gray-400 border border-white/10 focus:outline-none focus:ring-2 focus:ring-white/20"
               />
             </div>
         </div>
@@ -41,7 +41,7 @@ export default function AppHeader({
               }`}
               aria-hidden="true"
             />
-            <span className={`font-roboto font-medium ${modelOnline ? "text-green-600" : "text-red-600"}`}>
+            <span className={`font-manrope font-normal ${modelOnline ? "text-green-600" : "text-red-600"}`}>
               AI Model {modelOnline ? "Online" : "Offline"}
             </span>
           </div>
@@ -62,10 +62,10 @@ export default function AppHeader({
 
           {/* User*/}
           <div className="flex flex-col justify-end items-end">
-            <span className="text-white font-bebas text-base">
-            Khushi Pandey
+            <span className="text-slate-300 font-manrope font-normal text-sm">
+            Rohan Verma
           </span>
-          <span className="text-[12px] font-roboto text-white/70">
+          <span className="text-[12px] font-manrope text-white/70">
             Junior Analyst
           </span>
           </div>

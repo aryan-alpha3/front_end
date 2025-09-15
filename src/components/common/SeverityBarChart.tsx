@@ -16,12 +16,11 @@ import {
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 
 export interface SeverityData {
-  malware: { high: number; critical: number };
-  ransomware: { high: number; critical: number };
+  [threatType: string]: { high: number; critical: number };
 }
 
 interface SeverityBarChartProps {
-  data: SeverityData;      // pass dummy data from Dashboard
+  data: SeverityData;      // dynamic threat type data from Dashboard
   className?: string;
   title?: string;          // optional override
 }
@@ -31,35 +30,45 @@ export default function SeverityBarChart({
   className = "",
   title = "Severity by Threat Type",
 }: SeverityBarChartProps) {
-  const labels = useMemo(() => ["Malware", "Ransomware"], []);
+  // Convert dynamic data object to arrays
+  const threatEntries = Object.entries(data).filter(([_, severities]) => 
+    severities.high > 0 || severities.critical > 0
+  );
+  
+  const labels = useMemo(() => 
+    threatEntries.map(([threat, _]) => threat.charAt(0).toUpperCase() + threat.slice(1)), 
+    [threatEntries]
+  );
 
   const chartData = useMemo<ChartData<"bar">>(() => {
-    const { malware, ransomware } = data;
+    const highData = threatEntries.map(([_, severities]) => severities.high);
+    const criticalData = threatEntries.map(([_, severities]) => severities.critical);
 
     return {
       labels,
-      datasets: [
-      {
-        label: "High",
-        data: [malware.high, ransomware.high],
-        backgroundColor: "rgba(165, 243, 252, 0.6)",  // Soft Cyan
-        borderColor: "rgba(165, 243, 252, 1)",
-        borderWidth: 1,
-        barThickness: "flex",
-        maxBarThickness: 36,
-      },
-      {
-        label: "Critical",
-        data: [malware.critical, ransomware.critical],
-        backgroundColor: "rgba(216, 180, 254, 0.6)",  // Muted Purple
-        borderColor: "rgba(216, 180, 254, 1)",
-        borderWidth: 1,
-        barThickness: "flex",
-        maxBarThickness: 36,
-      },
-    ],
+datasets: [
+  {
+    label: "High",
+    data: highData,
+    backgroundColor: "rgba(232, 121, 249, 0.6)",  // fuchsia-400
+    borderColor: "rgba(232, 121, 249, 1)",
+    borderWidth: 1,
+    barThickness: "flex",
+    maxBarThickness: 36,
+  },
+  {
+    label: "Critical",
+    data: criticalData,
+    backgroundColor: "rgba(58, 51, 92, 0.6)",  // #1D1930
+    borderColor: "rgba(58, 51, 92, 1)",
+    borderWidth: 1,
+    barThickness: "flex",
+    maxBarThickness: 36,
+  },
+]
+
   };
-}, [data, labels]);
+}, [threatEntries]);
 
 
   const options = useMemo<ChartOptions<"bar">>(
