@@ -36,3 +36,47 @@ html, body, #root { max-width: 100%; overflow-x: hidden; }
 .rdg .rdg-header-cell {
   overflow: visible !important;
 }
+
+/* ---- Tailwind v4 tokens ---- */
+@theme {
+  /* optional brand color for Magic UI bits */
+  --color-magic: rgb(142 79 179); /* #8E4FB3 */
+  --radius-lg: 1rem;
+}
+
+/* ---- Common Magic UI-style animations/effects in v4 ---- */
+
+/* Shimmer */
+@keyframes shimmer {
+  0% { background-position: 0% 0%; }
+  100% { background-position: 200% 0%; }
+}
+@utility animate-shimmer {
+  animation: shimmer 2.5s linear infinite;
+  background-size: 200% 100%;
+}
+
+/* Aurora-ish gradient drift */
+@keyframes aurora {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(10px, -6px, 0) scale(1.04); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+@utility animate-aurora {
+  animation: aurora 8s ease-in-out infinite;
+}
+
+/* Spotlight mask helper */
+@utility mask-gradient {
+  -webkit-mask-image: radial-gradient(120px 120px at var(--x,50%) var(--y,50%), #000 0%, transparent 65%);
+  mask-image: radial-gradient(120px 120px at var(--x,50%) var(--y,50%), #000 0%, transparent 65%);
+}
+
+/* Gradient border helper (uses double background trick) */
+@utility gradient-border {
+  background:
+    linear-gradient(#0a0a0a, #0a0a0a) padding-box,
+    linear-gradient(90deg, rgba(142,79,179,0.9), rgba(0,209,255,0.9)) border-box;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+}

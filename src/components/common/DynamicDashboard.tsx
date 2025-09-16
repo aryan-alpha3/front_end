@@ -103,7 +103,7 @@ function ShieldNode() {
 function MiniBrainNode({ data }: any) {
   return (
     <div className="relative">
-      <RotatingBrain size={200} value='320' className="font-manrope "/>
+      <RotatingBrain size={200} value={data?.value ?? 0} className="font-manrope "/>
       <Handle type="target" position={Position.Left} id="in" style={{ opacity: 0, width: 0, height: 0 }} />
       <Handle type="source" position={Position.Right} id="out" style={{ opacity: 0, width: 0, height: 0 }} />
       <Handle type="source" position={Position.Bottom} id="out-bottom" style={{ opacity: 0, width: 0, height: 0 }} />
@@ -116,7 +116,7 @@ function AutoBrainNode({ data }: any) {
     <div className="relative top-8 left-6">
       <RotatingBrain color={"#22C55E"} size={120} value={data?.value ?? 0} />
       <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-md text-[rgba(34,197,94,1)] font-normal font-manrope select-none">
-        {data?.label ?? "autoresolved"}
+        Autoresolved
       </div>
       <Handle type="target" position={Position.Left} id="in" style={{ opacity: 0, width: 0, height: 0 }} />
     </div>
@@ -128,7 +128,7 @@ function EscalateBrainNode({ data }: any) {
     <div className="relative top-2 left-2">
       <RotatingBrain color={"#FFB000"} size={120} value={data?.value ?? 0} />
       <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-md text-yellow-500 font-normal font-manrope select-none">
-        {data?.label ?? "escalate"}
+        Escalated
       </div>
       <Handle type="target" position={Position.Left} id="in" style={{ opacity: 0, width: 0, height: 0 }} />
       <Handle type="source" position={Position.Right} id="out" style={{ opacity: 0, width: 0, height: 0 }} />
@@ -143,7 +143,6 @@ function LabelNode({
 }: {
   data: {
     value?: number | string;
-    label?: string;
     /** "resolved" | "unresolved" | "leads" */
     variant?: string;
     size?: "sm" | "md" | "lg";
@@ -151,7 +150,6 @@ function LabelNode({
   };
 }) {
   const value = data?.value ?? 0;
-  const label = data?.label ?? "";
   const variant = (data?.variant ?? "leads").toLowerCase();
   const size = data?.size ?? "md";
 
@@ -173,25 +171,28 @@ function LabelNode({
   // variant tints via Tailwind arbitrary RGBA (no inline CSS)
   const variants: Record<
     string,
-    { circle: string; value: string; caption: string }
+    { circle: string; value: string; caption: string;label: string }
   > = {
     resolved: {
       circle:
         "bg-[rgba(34,197,94,0.05)] border border-[rgba(34,197,94,0.35)]",      // emerald
       value: "text-[rgba(34,197,94,1)]",
       caption: "text-[rgba(34,197,94,0.85)]",
+      label: "Resolved"
     },
     unresolved: {
       circle:
         "bg-[rgba(255,43,43,0.05)] border border-[rgba(255,43,43,0.35)]",       // red
       value: "text-[rgba(255,43,43,1)]",
       caption: "text-[rgba(255,43,43,0.85)]",
+      label: "Unresolved"
     },
     leads: {
       circle:
         "bg-[rgba(0,209,255,0.05)] border border-[rgba(0,209,255,0.35)]",       // cyan
       value: "text-[rgba(0,209,255,1)]",
       caption: "text-[rgba(0,209,255,0.85)]",
+      label: "Leads"
     },
   };
 
@@ -223,7 +224,7 @@ function LabelNode({
           " "
         )}
       >
-        {label}
+        {c.label}
       </div>
 
       {/* hidden handle for connections */}
@@ -440,8 +441,8 @@ const nodeTypes = {
 
 // ------------------ Main ------------------
 export default function ThreatVisualizationbeta({
-  incidents,
-  leads,
+  incidents=0,
+  leads=0,
   autoResolved = 0,
   escalated = 0,
   resolved = 0,
@@ -482,22 +483,21 @@ const leadsLabelPos = { x: -300, y: 370 };
     { id: "OtherSource", type: "sourceNode", position: { x: vendorX, y: vendorYs[10] }, data: { label: "OtherSource", displayName: "Other Sources" } },
 
     // Id-12: Triage Brain (blue)
-    { id: "mini", type: "miniBrainNode", position: miniPos, data: { value: leads } },
+    { id: "mini", type: "miniBrainNode", position: miniPos, data: { value: incidents ?? 0 } },
 
 
     // Id-13: FuturisticShield
     { id: "shield", type: "shieldNode", position: shieldPos, data: {} },
 
     // Id-14: AutoResolved brain (yellow)
-    { id: "auto", type: "autoBrainNode", position: autoPos, data: { value: autoResolved, label: `autoresolved${autoResolved ? ` (${autoResolved})` : ""}` } },
+    { id: "auto", type: "autoBrainNode", position: autoPos, data: { value: autoResolved ?? 0 } },
 
     // Id-15: Escalate brain (red)
-    { id: "escalate", type: "escalateBrainNode", position: escalPos, data: { value: escalated, label: `escalate${escalated ? ` (${escalated})` : ""}` } },
+    { id: "escalate", type: "escalateBrainNode", position: escalPos, data: { value: escalated ?? 0} },
 
     // Id-16 & Id-17: simple text nodes
     { id: "resolvedLabel", type: "labelNode", position: resolvedPos, data: {
     value: resolved ?? 0,
-    label: "Resolved",
     variant: "resolved",
     size: "md",
   }
@@ -505,7 +505,6 @@ const leadsLabelPos = { x: -300, y: 370 };
 
 { id: "unresolvedLabel", type: "labelNode", position: unresolvedPos, data: {
     value: unresolved ?? 0,
-    label: "Unresolved",
     variant: "unresolved",
     size: "md",
   }
@@ -513,7 +512,6 @@ const leadsLabelPos = { x: -300, y: 370 };
 
 { id: "leadsLabel", type: "labelNode", position: leadsLabelPos, data: {
     value: leads ?? 0,
-    label: "Leads",
     variant: "leads",
     size: "sm",
   }
@@ -528,17 +526,17 @@ const leadsLabelPos = { x: -300, y: 370 };
       // n.id === "incidentsLabel"
       //   ? { ...n, data: { ...n.data, text: `Incidents (${incidents ?? 0})` } }
        n.id === "auto"
-        ? { ...n, data: { ...n.data, value: autoResolved, label: `Autoresolved${autoResolved ? ` (${autoResolved})` : ""}` } }
+        ? { ...n, data: { ...n.data, value: autoResolved ?? 0 } }
       : n.id === "escalate"
-        ? { ...n, data: { ...n.data, value: escalated, label: `Escalate${escalated ? ` (${escalated})` : ""}` } }
+        ? { ...n, data: { ...n.data, value: escalated ?? 0 } }
       : n.id === "resolvedLabel"
-        ? { ...n, data: { ...n.data, value: resolved ?? 0, label: "Resolved" } }
+        ? { ...n, data: { ...n.data, value: resolved ?? 0 } }
       : n.id === "unresolvedLabel"
-        ? { ...n, data: { ...n.data, value: unresolved ?? 0, label: "Unresolved" } }
+        ? { ...n, data: { ...n.data, value: unresolved ?? 0 } }
       : n.id === "mini"
-        ? { ...n, data: { ...n.data, value: leads } }
+        ? { ...n, data: { ...n.data, value: incidents ?? 0 } }
       : n.id === "leadsLabel"
-        ? { ...n, data: { ...n.data, value: leads ?? 0, label: "Leads" } }
+        ? { ...n, data: { ...n.data, value: leads ?? 0 } }
       : n
     )
   );

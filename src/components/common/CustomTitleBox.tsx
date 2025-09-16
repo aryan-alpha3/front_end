@@ -95,10 +95,13 @@ export const CustomTitleBox = ({
   valueClassName = "",
   subtextClassName = "",
 }: CustomTitleBoxProps) => {
+  const safeValue =
+    typeof value === "string" && value.trim() === "" ? "N/A" : value;
+
   return (
     <div
       className={[
-        "rounded-2xl shadow-md bg-[#151515CC] text-slate-200 border-1 border-[#8E4FB3]/30",
+        "rounded-2xl shadow-md bg-[#151515CC] text-slate-200 border-1 border-[#00d0ff85]/30",
         // compact padding + height discipline + centered content
         "flex flex-col items-center justify-center text-center",
         "h-full min-h-0 overflow-hidden px-1.5 py-1.5",
@@ -126,7 +129,7 @@ export const CustomTitleBox = ({
           valueClassName,
         ].join(" ")}
       >
-        {value}
+        {safeValue}
       </div>
 
       {/* Subtext (smallest) */}

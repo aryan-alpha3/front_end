@@ -76,7 +76,7 @@ export default function EscalatedAlertsTable({
         <button
           type="button"
           onClick={toggleFilter}
-          className="shrink-0 inline-flex items-center gap-2 rounded-md border border-white/10 bg-[#8E4FB3]/30 px-2.5 py-1 text-[clamp(0.7rem,0.9vw,0.85rem)] text-slate-200 hover:bg-white/10 "
+          className="shrink-0 inline-flex items-center gap-2 rounded-md border border-white/10 bg-[#00d0ff85]/30 px-2.5 py-1 text-[clamp(0.7rem,0.9vw,0.85rem)] text-slate-200 hover:bg-white/10 "
           aria-label={`Toggle filter (currently ${filter})`}
           title={`Click to view ${filter === "Resolved" ? "Unresolved" : "Resolved"}`}
         >

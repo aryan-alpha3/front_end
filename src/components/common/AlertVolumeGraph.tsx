@@ -58,16 +58,17 @@ export default function LineAlertSource({ series, className = "" }: LineAlertSou
   const labels = useMemo(() => days.map(labelMMMdd), [days]);
 
   // Colors: pink, red, purple
-  const bgColors = [
-    "rgba(255, 192, 203, 0.6)", // pink
-    "rgba(255, 99, 132, 0.6)",  // red
-    "rgba(128, 0, 128, 0.6)",   // purple
-  ];
-  const borderColors = [
-    "rgba(255, 192, 203, 1)",
-    "rgba(255, 99, 132, 1)",
-    "rgba(128, 0, 128, 1)",
-  ];
+const bgColors = [
+  "rgba(255, 192, 203, 0.6)", // pink
+  "rgba(255, 99, 132, 0.6)",  // red
+  "rgba(0, 209, 255, 0.6)",   // cyan 
+];
+
+const borderColors = [
+  "rgba(255, 192, 203, 1)",   // pink
+  "rgba(255, 99, 132, 1)",    // red
+  "rgba(0, 209, 255, 1)",     // cyan 
+];
 
   // Pick top 3 by total
   const top3 = useMemo(() => {

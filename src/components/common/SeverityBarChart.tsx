@@ -50,22 +50,23 @@ datasets: [
   {
     label: "High",
     data: highData,
-    backgroundColor: "rgba(232, 121, 249, 0.6)",  // fuchsia-400
-    borderColor: "rgba(232, 121, 249, 1)",
+    backgroundColor: "rgba(0, 209, 255, 0.6)",  // #00D1FF
+    borderColor: "rgba(0, 209, 255, 1)",
     borderWidth: 1,
     barThickness: "flex",
     maxBarThickness: 36,
   },
   {
-    label: "Critical",
+     label: "Critical",
     data: criticalData,
-    backgroundColor: "rgba(58, 51, 92, 0.6)",  // #1D1930
-    borderColor: "rgba(58, 51, 92, 1)",
+    backgroundColor: "rgba(36, 59, 74, 0.6)",  // #243B4A
+    borderColor: "rgba(36, 59, 74, 1)",
     borderWidth: 1,
     barThickness: "flex",
     maxBarThickness: 36,
   },
 ]
+
 
   };
 }, [threatEntries]);

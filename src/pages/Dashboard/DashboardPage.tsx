@@ -123,81 +123,13 @@ const fteSavedCost = '230';
   <div className="relative z-10 flex flex-col min-h-dvh">
     {/* HERO: Top cards (20%) + ThreatVisualizationbeta (80%) = exactly one viewport */}
     <section
-      // If you have a sticky header, use the variant below this one.
       className="grid grid-rows-[2fr_8fr] gap-2 h-dvh min-h-0 overflow-hidden"
     >
-      {/* Cards row */}
-      {/* <div className="min-h-0 overflow-x-auto overflow-y-hidden">
-        <div className="grid grid-cols-7 gap-2 h-full min-h-0 items-stretch min-w-[980px]">
-          <div className="col-span-3 h-full flex flex-row gap-2 bg-[#151515CC] rounded-2xl p-1">
-            <CustomTitleBox
-              title="MTTI"
-              value={`${overview?.mtti || 0} min`}
-              subtext={`${(overview?.trends?.mttiChange || 0) >= 0 ? '+' : ''}${overview?.trends?.mttiChange || 0}% vs last week`}
-              className="flex-1"
-            />
-            <CustomTitleBox
-              title="MTTR"
-              value={`${overview?.mttr || 54} min`}
-              subtext={`${(overview?.trends?.mttrChange || 0) >= 0 ? '+' : ''}${overview?.trends?.mttrChange || -10}% vs last week`}
-              className="flex-1"
-            />
-            <CustomTitleBox
-              title="Alert Volume (24h)"
-              value={`${overview?.alertVolume24h || 3428}`}
-              subtext={`+${Math.floor((overview?.alertVolume24h || 3428) * 0.1)} new`}
-              className="flex-1"
-            />
-          </div>
 
-          <div className="col-span-1 h-full bg-[#151515CC] rounded-2xl p-1">
-            <CustomTitleBox
-              title="True Positive %"
-              value={`${overview?.truePositiveRate || 72}%`}
-              subtext={`${(overview?.trends?.tpChange || 0) >= 0 ? '+' : ''}${overview?.trends?.tpChange || 6}%`}
-            />
-          </div>
-
-          <div className="col-span-3 flex h-full flex-row gap-2 bg-[#151515CC] rounded-2xl p-1">
-            <CustomTitleBox
-              title="False Positive %"
-              value={`${overview?.falsePositiveRate ?? 0}%`}
-              subtext={`${(overview?.trends?.fpChange || 0) >= 0 ? '+' : ''}${overview?.trends?.fpChange || 0}%`}
-              className="flex-1"
-            />
-            <CustomTitleBox
-              title="Escalation Rate"
-              value={`${overview?.escalationRate || 8}%`}
-              subtext={`${(overview?.trends?.escalationChange || 0) >= 0 ? '+' : ''}${overview?.trends?.escalationChange || 1}%`}
-              className="flex-1"
-            />
-            <CustomTitleBox
-              title="MTTE"
-              value={`${overview?.autoMitigationSuccess || 87}%`}
-              subtext={`${(overview?.trends?.autoMitigationChange || 0) >= 0 ? '+' : ''}${overview?.trends?.autoMitigationChange || 3}%`}
-              className="flex-1"
-            />
-          </div>
-        </div>
-      </div> */}
 
       <div className="min-h-0 overflow-x-auto overflow-y-hidden">
   <div className="grid grid-cols-6 gap-4 h-full min-h-0 items-stretch min-w-[980px]">
-    {/* 1) Split Metric Cards (x3) */}
-    {/* <SplitMetricCard
-      top={{ title: "MTTI", value: "44 min", subtext: "+3% vs last week" }}
-      bottom={{ title: "MTTR", value: "58 min", subtext: "-5% vs last week" }}
-      className=""
-    />
-    <SplitMetricCard
-      top={{ title: "Detections (24h)", value: "3,842", subtext: "+412 new" }}
-      bottom={{ title: "Escalations", value: "8%", subtext: "+1% change" }}
-    />
-    <SplitMetricCard
-      top={{ title: "Auto-Mitigation", value: "87%", subtext: "+2% vs last week" }}
-      bottom={{ title: "Containment Success", value: "92%", subtext: "+1%" }}
-    /> */}
-       <div className="col-span-3 rounded-2xl border-1  border-[#8E4FB3]/30 bg-[#151515CC]  h-full min-h-0 overflow-hidden">
+       <div className="col-span-3 rounded-2xl border-1  border-[#00d0ff85]/30 bg-[#151515CC]  h-full min-h-0 overflow-hidden">
       <div className="h-full flex flex-col sm:flex-row items-stretch gap-0">
         {/* Card 1 */}
         <div className="flex-1 min-w-0">
@@ -254,7 +186,7 @@ const fteSavedCost = '230';
     />
 
     {/* Inline Side-by-Side 2-metric card */}
-<div className="rounded-2xl bg-[#151515CC] text-slate-200 border-1 border-[#8E4FB3]/30 px-1.5 py-1.5 h-full min-h-0 overflow-hidden">
+<div className="rounded-2xl bg-[#151515CC] text-slate-200 border-1 border-[#00d0ff85]/30 px-1.5 py-1.5 h-full min-h-0 overflow-hidden">
   <div className="h-full w-full grid grid-cols-[1fr_auto_1fr] items-center justify-items-center">
     {/* Left metric */}
     <div className="flex flex-col items-center justify-center text-center">
@@ -289,7 +221,14 @@ const fteSavedCost = '230';
       {/* Viz row */}
       <div className="min-h-0 h-full overflow-hidden">
         <div className="h-full min-h-0">
-          <ThreatVisualizationbeta />
+          <ThreatVisualizationbeta 
+          incidents={200}
+          leads={50}
+          autoResolved={32}
+          escalated={10}
+          resolved={9}
+          unresolved={1}
+          />
         </div>
       </div>
     </section>
@@ -298,7 +237,7 @@ const fteSavedCost = '230';
     <section className="mt-2">
       <div className="min-h-0">
         <div className="grid gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 [grid-auto-rows:minmax(8rem,auto)]">
-          <div className="lg:col-span-2 rounded-2xl  p-2 border-1 border-neutral-800 bg-gradient-to-t  from-[#0a0a0a] via-[#241629] to-[#8E4FB3]/30">
+          <div className="lg:col-span-2 rounded-2xl  p-2 border-1 border-neutral-800 bg-gradient-to-t from-[#0a0a0a] via-[#001a22] to-[#00d0ff85]/25">
              <AlertSeverityLine
               data={{
                 low:      [18, 22, 20, 19, 14, 21, 23],
@@ -308,7 +247,8 @@ const fteSavedCost = '230';
               }}
             />
           </div>
-          <div className="lg:col-span-2 rounded-2xl bg-[#151515CC] bg-gradient-to-tr  hover:from-[#0a0a0a] hover:via-[#241629] hover:to-[#8E4FB3]/10  p-2 border-1 border-neutral-800">
+          <div className="lg:col-span-2 rounded-2xl bg-[#151515CC] bg-gradient-to-tr hover:from-[#0a0a0a] hover:via-[#001a22] hover:to-[#00d0ff85]/25
+  p-2 border-1 border-neutral-800">
             <EscalatedAlertsTable
               rowsResolved={currentEscalated.resolved}
               rowsUnresolved={currentEscalated.unresolved}
@@ -316,42 +256,6 @@ const fteSavedCost = '230';
               onFilterChange={(f) => console.log("Filter changed to:", f)}
             />
           </div>
-{/* 
-          <div className="lg:col-span-1 rounded-2xl bg-[#151515CC] p-2">
-            <div className="flex h-full flex-col gap-2">
-              <div className="flex-1 rounded-xl border border-white/10 bg-white/5">
-                <div className="h-full flex flex-col items-center justify-center text-center px-2 py-3">
-                  <span className="flex items-center gap-1">
-                    <HandCoinsIcon className="text-gray-500" />
-                    <div className="text-slate-300 font-manrope font-medium leading-snug text-[clamp(0.75rem,1vw,0.95rem)]">
-                      Cost Saved
-                    </div>
-                  </span>
-                  <div className="mt-1 font-manrope text-white font-semibold tracking-tight text-[clamp(1.1rem,2.4vw,1.8rem)]">
-                    {fmtMoney(costSaved)}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex-1 rounded-xl border border-white/10 bg-white/5">
-                <div className="h-full flex flex-col items-center justify-center text-center px-2 py-3">
-                  <span className="flex items-center gap-1">
-                    <Activity className="text-gray-500" />
-                    <div className="text-slate-300 font-manrope font-medium leading-snug text-[clamp(0.75rem,1vw,0.95rem)]">
-                      FTE Saved
-                    </div>
-                  </span>
-                  <div className="mt-1 font-manrope text-white font-semibold tracking-tight text-[clamp(1.1rem,2.4vw,1.8rem)]">
-                    {fteSavedCost}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div> */}
-
-          {/* <div className="lg:col-span-3 rounded-2xl border-1 border-neutral-700">
-            <ManHoursSaved agents={agentHours} savedHours={totalSaved} />
-          </div> */}
 
           <div className="lg:col-span-4 bg-[#151515CC]">
   <MitreKillChain
@@ -365,7 +269,7 @@ const fteSavedCost = '230';
       { title: "Defense Evasion",      value: 21 },
       { title: "Credential Access",    value: 9  },
       { title: "Discovery",            value: 19 },
-      { title: "Lateral Movement",     value: 26 }, // highest → full bar
+      { title: "Lateral Movement",     value: 26 }, 
       { title: "C2",                   value: 16 },
       { title: "Exfiltration",         value: 11 },
       { title: "Impact",               value: 19 },

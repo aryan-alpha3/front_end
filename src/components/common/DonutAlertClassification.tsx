@@ -23,15 +23,15 @@ export default function DonutAlertClassification({
   className = "",
 }: DonutAlertClassificationProps) {
 const backgroundColorsBase = [
-  "rgba(153, 102, 255, 0.6)",  // purple
+  "rgba(0, 209, 255, 0.6)",  // cyan (replaces purple)
   "rgba(226, 232, 240, 0.6)",  // gray
-  "rgba(75, 192, 192, 0.6)", // teal
+  "rgba(75, 192, 192, 0.6)",   // teal
 ];
 
 const borderColorsBase = [
-  "rgba(153, 102, 255, 1)",    // purple
-  "rgba(226, 232, 240, 1)",    // gray
-  "rgba(75, 192, 192, 0.6)", // teal
+  "rgba(0, 209, 255, 1)",    // cyan (replaces purple)
+  "rgba(226, 232, 240, 1)",  // gray
+  "rgba(75, 192, 192, 1)",   // teal
 ];
 
 

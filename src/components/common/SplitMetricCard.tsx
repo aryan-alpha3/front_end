@@ -16,13 +16,18 @@ export default function SplitMetricCard({
   bottom: Metric;
   className?: string;
 }) {
-  const Block = ({ m }: { m: Metric }) => (
+  const Block = ({ m }: { m: Metric }) => {
+
+    const safeValue =
+      typeof m.value === "string" && m.value.trim() === "" ? "N/A" : m.value;
+      
+    return (
     <div className="min-h-0 flex-1 flex flex-col items-center justify-center text-center overflow-hidden">
       <h4 className="font-light font-manrope text-slate-400 leading-tight text-[clamp(0.6rem,0.85vw,0.8rem)]">
         {m.title}
       </h4>
       <div className="font-normal text-white tracking-tight font-manrope leading-tight text-[clamp(0.9rem,1.6vw,1.2rem)]">
-        {m.value}
+        {safeValue}
       </div>
       {m.subtext !== undefined && m.subtext !== null && (
         <div className="text-slate-500 font-roboto mt-0.5 leading-tight text-[clamp(0.58rem,0.75vw,0.78rem)]">
@@ -30,7 +35,8 @@ export default function SplitMetricCard({
         </div>
       )}
     </div>
-  );
+  )
+};
 
   return (
     <div
